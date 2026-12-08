@@ -1,0 +1,28 @@
+# Local dependencies and operating-system files
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Blender sources, experiments, and reference assets are not needed to run V31.
+# Keep only the cabinet GLB that V31 loads at runtime.
+blender/*
+!blender/phase4/
+blender/phase4/*
+!blender/phase4/medium/
+blender/phase4/medium/*
+!blender/phase4/medium/cabinet-game-ready-medium-light.glb
+
+# Keep only runtime asset manifests plus Medium/Low GLB candidate libraries.
+optimized-assets/*
+!optimized-assets/candidate-asset-manifest.json
+!optimized-assets/runtime-low-index.json
+!optimized-assets/architecture/
+optimized-assets/architecture/*
+!optimized-assets/architecture/*-candidates/
+!optimized-assets/architecture/*-candidates/**
+!optimized-assets/architecture/*-low-candidates/
+!optimized-assets/architecture/*-low-candidates/**
+
+# Local reports and temporary editor/server output
+*.log
+.cache/
