@@ -24,29 +24,66 @@ function isWalkable(x,z){
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }
 
-export function createBakerPlayer({camera,controls}){
+export function createBakerPlayer({camera,controls,interactions}){
   const playButton=document.querySelector('#play-violet');
   const playerControls=document.querySelector('#violet-controls');
   const sprintButton=document.querySelector('#violet-sprint');
+  const interactButton=document.querySelector('#violet-interact');
+  const drawerPicker=document.querySelector('#violet-drawer');
+  const shopBook=document.querySelector('#shop-orders');
   const keys=new Set(),touchDirections=new Map();
   const forward=new T.Vector3(),right=new T.Vector3(),velocity=new T.Vector3(),shift=new T.Vector3();
-  let actor,mixer,actions,current,playing=false,sprintOnTouch=false;
+  let actor,mixer,actions,current,nearby,pending,playing=false,sprintOnTouch=false;
+
+  function updateInteraction(target){
+    if(nearby===target)return;
+    nearby=target;
+    interactButton.hidden=!target;
+    drawerPicker.hidden=!target?.drawerPicker;
+    if(target)interactButton.textContent=target.label;
+  }
+
+  function nearestInteraction(position){
+    let best,bestScore=Infinity;
+    for(const target of interactions){
+      if(target.available&&!target.available(position))continue;
+      const dx=target.x-position.x,dz=target.z-position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance>target.range)continue;
+      const facing=Math.sin(actor.rotation.y)*dx+Math.cos(actor.rotation.y)*dz;
+      const score=distance-(distance?facing/distance*.12:0);
+      if(score<bestScore){best=target;bestScore=score;}
+    }
+    return best;
+  }
+
+  function interact(){
+    if(!playing||pending||shopBook.open)return;
+    const target=nearestInteraction(actor.position);
+    if(!target)return;
+    clearInput();
+    actor.rotation.y=Math.atan2(target.x-actor.position.x,target.z-actor.position.z);
+    animate(target.animation??'Reach',true);
+    pending={target,action:current,drawer:Number(drawerPicker.value),performed:false};
+  }
 
   function clearInput(){
     keys.clear();
     touchDirections.clear();
   }
 
-  function animate(name){
+  function animate(name,restart=false){
     const next=actions[name];
-    if(current===next)return;
+    if(current===next&&!restart)return;
     next.reset().setEffectiveWeight(1).play();
-    if(current)next.crossFadeFrom(current,.17,false);
+    if(current&&current!==next)next.crossFadeFrom(current,.17,false);
     current=next;
   }
 
   function setView(enabled){
     playing=enabled;
+    pending=null;
+    updateInteraction(undefined);
     clearInput();
     sprintOnTouch=false;
     sprintButton.setAttribute('aria-pressed','false');
@@ -68,9 +105,10 @@ export function createBakerPlayer({camera,controls}){
   }
 
   function gesture(name){
-    if(playing&&!document.querySelector('dialog[open]'))animate(name);
+    if(playing&&!pending&&!shopBook.open)animate(name);
   }
 
+  interactButton.onclick=interact;
   playButton.onclick=()=>setView(!playing);
   document.querySelector('#reset').onclick=()=>setView(false);
   for(const button of playerControls.querySelectorAll('[data-gesture]')){
@@ -82,6 +120,11 @@ export function createBakerPlayer({camera,controls}){
   };
   addEventListener('keydown',event=>{
     if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
+    if(event.code==='Space'){
+      event.preventDefault();
+      if(!event.repeat)interact();
+      return;
+    }
     if(gestureKeys[event.code]&&!event.repeat)gesture(gestureKeys[event.code]);
     if(event.code==='ShiftLeft'||event.code==='ShiftRight'){
       keys.add(event.code);
@@ -113,17 +156,20 @@ export function createBakerPlayer({camera,controls}){
       const idle=T.AnimationClip.findByName(clips,'Idle');
       if(!idle)throw new Error('Missing Violet animation: Idle');
       const availableClips=[...clips,...createBakerGestures(actor,idle)];
-      actions=Object.fromEntries(['Idle','Walk','Wave','Bow','Cheer'].map(name=>{
+      actions=Object.fromEntries(['Idle','Walk','Wave','Bow','Cheer','Reach'].map(name=>{
         const clip=T.AnimationClip.findByName(availableClips,name);
         if(!clip)throw new Error('Missing Violet animation: '+name);
         return [name,mixer.clipAction(clip)];
       }));
-      for(const name of Object.values(gestureKeys)){
+      for(const name of [...Object.values(gestureKeys),'Reach']){
         actions[name].setLoop(T.LoopOnce,1);
         actions[name].clampWhenFinished=true;
       }
       mixer.addEventListener('finished',event=>{
-        if(event.action===current)animate('Idle');
+        if(event.action===current){
+          if(pending?.action===event.action)pending=null;
+          animate('Idle');
+        }
       });
       animate('Idle');
       playButton.disabled=false;
@@ -131,7 +177,8 @@ export function createBakerPlayer({camera,controls}){
     update(dt){
       if(!mixer)return;
       if(playing){
-        if(document.querySelector('dialog[open]'))clearInput();
+        if(shopBook.open||pending)clearInput();
+        updateInteraction(!shopBook.open&&!pending?nearestInteraction(actor.position):undefined);
         let x=0,z=0;
         for(const key of new Set([...keys,...touchDirections.values()])){
           if(!directions[key])continue;
@@ -166,6 +213,10 @@ export function createBakerPlayer({camera,controls}){
         else if(current===actions.Walk)animate('Idle');
       }
       mixer.update(dt);
+      if(pending&&!pending.performed&&pending.action.time>=.28){
+        pending.performed=true;
+        pending.target.activate(pending.drawer);
+      }
     }
   };
 }
