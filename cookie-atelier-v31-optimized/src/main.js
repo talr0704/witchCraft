@@ -1,4 +1,4 @@
-import {createBakerPlayer} from './baker-player.js?v=quick-step-1';
+import {createBakerPlayer} from './baker-player.js?v=interaction-marker-1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -208,26 +208,54 @@ function addCabinetShelfProps(cabinet){
 }
 try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
 document.querySelector('#quality').value='low';document.querySelector('#quality').onchange=e=>{quality=e.target.value;resetWorld()};const moveClock=new T.Clock();
+// A single depth-tested sprite follows the current target, including moving parts.
+const markerCanvas=document.createElement('canvas');
+markerCanvas.width=markerCanvas.height=64;
+const markerContext=markerCanvas.getContext('2d');
+const glow=markerContext.createRadialGradient(32,32,0,32,32,32);
+glow.addColorStop(0,'rgba(255,250,222,.96)');
+glow.addColorStop(.25,'rgba(255,245,206,.93)');
+glow.addColorStop(.43,'rgba(255,214,145,.43)');
+glow.addColorStop(1,'rgba(255,200,132,0)');
+markerContext.fillStyle=glow;
+markerContext.fillRect(0,0,64,64);
+const markerTexture=new T.CanvasTexture(markerCanvas);
+markerTexture.colorSpace=T.SRGBColorSpace;
+const interactionMarker=new T.Sprite(new T.SpriteMaterial({
+  map:markerTexture,transparent:true,depthWrite:false,toneMapped:false
+}));
+interactionMarker.name='Violet interaction marker';
+interactionMarker.scale.setScalar(.19);
+interactionMarker.visible=false;
+scene.add(interactionMarker);
+const markerTransform=new T.Matrix4();
 const interactions=[
   {label:'פתיחת ספר ההזמנות',x:bookTableDestination.x,z:-bookTableDestination.y,range:1.22,animation:'Bow',
+    mark:point=>point.set(bookTableDestination.x,1.54,-bookTableDestination.y),
     available:()=>batches.some(batch=>batch.asset.group===104),activate:openOrderBook},
   {label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
+    mark:point=>point.set(-2.42,1.10,-2.61).applyMatrix4(doorSwing),
     available:()=>batches.some(batch=>batch.asset.group===105)},
   {label:'כיפת הבית לדוגמה',x:-2.60,z:1.65,range:1.13,
+    mark:point=>point.set(-2.60,1.55+.69*fixtureMotion[0].amount,1.65),
     available:()=>fixtureMotion[0].items.length>0,activate:()=>toggleFixture(fixtureMotion[0])},
   {label:'פתיחה או סגירה של מגירה',x:1.15,z:-.59,range:.91,drawerPicker:true,
+    mark:(point,slot)=>point.set(1.15,.46+.29*slot,-1.49+counterForwardShift+counterDrawers[slot].offset),
     available:position=>position.z>=-.55&&counterDrawers.some(drawer=>drawer.items.length),activate:toggleCounterDrawer},
   ...[-1.07,-.01].map((x,index)=>({
     label:['דלת הארונית השמאלית','דלת הארונית הימנית'][index],x,z:-.67,range:.82,
+    mark:point=>point.set(index===0?-.67:-.41,.71,-1.50+counterForwardShift)
+      .applyMatrix4(fixtureMotion[index+1].transform(markerTransform,fixtureMotion[index+1].amount)),
     available:position=>position.z>=-.55&&fixtureMotion[index+1].items.length>0,
     activate:()=>toggleFixture(fixtureMotion[index+1])
   })),
   ...drawers.map((drawer,index)=>({
     label:'מגירת המדפים '+(index+1),x:3.13,z:drawer.position.z,range:.75,
+    mark:point=>point.set(3.07+drawer.position.x-drawer.userData.closedX,.38,drawer.position.z),
     activate:()=>toggleShelfDrawer(drawer)
   }))
 ];
-const bakerPlayer=createBakerPlayer({camera,controls,interactions});
+const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker});
 function setRenderProfile(profile){const visual=profile==='visual';renderer.setPixelRatio(visual?Math.min(devicePixelRatio,1.35):.65);renderer.shadowMap.enabled=visual;for(const b of batches){b.inst.castShadow=visual&&b.instances<4;b.inst.receiveShadow=visual&&b.instances<4}}
 document.querySelector('#renderProfile').onchange=e=>setRenderProfile(e.target.value);setRenderProfile('performance');
 function openOrderBook(){

@@ -24,7 +24,7 @@ function isWalkable(x,z){
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }
 
-export function createBakerPlayer({camera,controls,interactions}){
+export function createBakerPlayer({camera,controls,interactions,interactionMarker}){
   const playButton=document.querySelector('#play-violet');
   const playerControls=document.querySelector('#violet-controls');
   const interactButton=document.querySelector('#violet-interact');
@@ -35,6 +35,8 @@ export function createBakerPlayer({camera,controls,interactions}){
   let actor,mixer,actions,current,nearby,pending,playing=false;
 
   function updateInteraction(target){
+    interactionMarker.visible=Boolean(target);
+    if(target)target.mark(interactionMarker.position,Number(drawerPicker.value));
     if(nearby===target)return;
     nearby=target;
     interactButton.hidden=!target;
@@ -113,6 +115,10 @@ export function createBakerPlayer({camera,controls,interactions}){
   }
   addEventListener('keydown',event=>{
     if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
+    if(event.code==='KeyR'&&nearby?.drawerPicker&&!event.repeat){
+      drawerPicker.selectedIndex=(drawerPicker.selectedIndex+1)%drawerPicker.options.length;
+      return;
+    }
     if(event.code==='Space'){
       event.preventDefault();
       if(!event.repeat)interact();
