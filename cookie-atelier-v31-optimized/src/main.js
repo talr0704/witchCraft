@@ -7,7 +7,7 @@ const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPre
 scene.background=new T.Color('#927568');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
 const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
 const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);camera.position.set(-10,8,13);controls.target.set(0,1.8,0);controls.enableDamping=true;
-let manifest,lowIndex,quality='low',queue=[],loaded=0,failed=0,active=0,assetTriangles=0,lastAction='none',frames=0,last=performance.now();const batches=[];
+let manifest,lowIndex,quality='low',queue=[],loaded=0,failed=0,active=0,assetTriangles=0,lastAction='none',frames=0,last=performance.now(),worldRevision=0;const batches=[];
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
 // from family-103's captured hierarchy to optimized prototype + instance IDs.
@@ -61,27 +61,123 @@ const position=a=>new T.Vector3().setFromMatrixPosition(matrix(a.placement_matri
 const disposeMaterial=m=>{for(const value of Object.values(m)){if(value&&value.isTexture)value.dispose()}m.dispose?.()};
 function disposeWorld(){world.traverse(x=>{if(!x.isMesh)return;x.geometry?.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(disposeMaterial)});world.clear();batches.length=0}
 function registerCounterDrawer(batch,index,base){const key=`${batch.asset.id}:${index}`;for(let slot=0;slot<counterDrawerKeys.length;slot++)if(counterDrawerKeys[slot].has(key)){counterDrawers[slot].items.push({batch,index,base});return}}
-async function loadOne(a){const selected=quality==='low'&&lowIndex.low[a.id];const url='../'+(selected||a.candidate_glb);try{const gltf=await loader.loadAsync(url);let mesh;gltf.scene.traverse(x=>{if(!mesh&&x.isMesh)mesh=x});if(!mesh)throw Error('missing mesh');const inst=new T.InstancedMesh(mesh.geometry,mesh.material,a.placement_matrices.length),batch={inst,at:position(a),instances:a.instances,asset:a};inst.userData.batch=batch;a.placement_matrices.forEach((p,i)=>{const base=matrix(p);inst.setMatrixAt(i,base);registerCounterDrawer(batch,i,base)});inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=true;inst.castShadow=false;inst.receiveShadow=false;world.add(inst);assetTriangles+=(mesh.geometry.index?mesh.geometry.index.count/3:mesh.geometry.attributes.position.count/3)*a.placement_matrices.length;batches.push(batch);loaded++}catch(err){failed++;console.warn('Skipped',a.id,err)}finally{active--;pump()}}
+// Prototype ranges are the original captured assemblies. Some cabinet door
+// ornaments share a prototype, so assign each instance to its own leaf.
+const fixtureMotion=[
+  {name:'Best Seller dome',items:[],amount:0,open:false,transform:(m,t)=>m.makeTranslation(0,.69*t,0)},
+  ...[-1.59,.51].map((x,i)=>{
+    const hinge=new T.Matrix4().makeTranslation(x,0,-1.68+counterForwardShift);
+    const inverse=hinge.clone().invert();
+    const swing=new T.Matrix4();
+    return {name:i===0?'left cabinet door':'right cabinet door',items:[],amount:0,open:false,
+      transform:(m,t)=>m.copy(hinge).multiply(swing.makeRotationY((i===0?-1:1)*1.48*t)).multiply(inverse)};
+  })
+];
+function registerFixturePart(batch,index,base){
+  const {group,id}=batch.asset;
+  const prototype=Number(id.split('prototype')[1]);
+  let motion;
+  if(group===106&&prototype>=30&&prototype<=33)motion=fixtureMotion[0];
+  if(group===103&&prototype>=39&&prototype<=64)motion=fixtureMotion[base.elements[12]<-.54?1:2];
+  if(!motion)return;
+  (batch.fixtureParts??=[])[index]=motion;
+  motion.items.push({inst:batch.inst,index,base});
+  const transform=motion.transform(new T.Matrix4(),motion.amount);
+  batch.inst.setMatrixAt(index,transform.multiply(base));
+}
+const fixtureTransform=new T.Matrix4(),fixtureMatrix=new T.Matrix4();
+function updateFixtures(dt){
+  for(const motion of fixtureMotion){
+    const target=Number(motion.open);
+    if(motion.amount===target)continue;
+    motion.amount=T.MathUtils.damp(motion.amount,target,9,dt);
+    if(Math.abs(motion.amount-target)<.001)motion.amount=target;
+    motion.transform(fixtureTransform,motion.amount);
+    for(const {inst,index,base} of motion.items){
+      inst.setMatrixAt(index,fixtureMatrix.multiplyMatrices(fixtureTransform,base));
+      inst.instanceMatrix.needsUpdate=true;
+      inst.boundingSphere=null;
+    }
+  }
+}
+async function loadOne(a){const revision=worldRevision;const selected=quality==='low'&&lowIndex.low[a.id];const url='../'+(selected||a.candidate_glb);try{const gltf=await loader.loadAsync(url);let mesh;gltf.scene.traverse(x=>{if(!mesh&&x.isMesh)mesh=x});if(!mesh)throw Error('missing mesh');if(revision!==worldRevision){mesh.geometry.dispose();(Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(disposeMaterial);return}const inst=new T.InstancedMesh(mesh.geometry,mesh.material,a.placement_matrices.length),batch={inst,at:position(a),instances:a.instances,asset:a};inst.userData.batch=batch;a.placement_matrices.forEach((p,i)=>{const base=matrix(p);inst.setMatrixAt(i,base);registerCounterDrawer(batch,i,base);registerFixturePart(batch,i,base)});inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=true;inst.castShadow=false;inst.receiveShadow=false;world.add(inst);assetTriangles+=(mesh.geometry.index?mesh.geometry.index.count/3:mesh.geometry.attributes.position.count/3)*a.placement_matrices.length;batches.push(batch);loaded++}catch(err){if(revision===worldRevision){failed++;console.warn('Skipped',a.id,err)}}finally{if(revision===worldRevision){active--;pump()}}}
 function pump(){while(active<3&&queue.length){active++;loadOne(queue.shift())}}
-function resetWorld(){disposeWorld();for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=assetTriangles=0;queue=manifest.assets.map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
+function resetWorld(){worldRevision++;disposeWorld();for(const motion of fixtureMotion)motion.items.length=0;for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=assetTriangles=0;queue=manifest.assets.map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
 [manifest,lowIndex]=await Promise.all([fetch('../optimized-assets/candidate-asset-manifest.json',{cache:'no-store'}).then(r=>r.json()),fetch('../optimized-assets/runtime-low-index.json',{cache:'no-store'}).then(r=>r.json())]);advanceSupportColumns();arrangeShop();resetWorld();
 // The cabinet is intentionally loaded once from the approved Medium asset, not
 // duplicated through the captured environment candidates. Its three exported
 // drawer roots keep their independent local pivots and click interaction.
 function styleTallCabinet(cabinet){const done=new Set(),windowWood='#b65b32';cabinet.traverse(o=>{if(!o.isMesh)return;for(const mat of Array.isArray(o.material)?o.material:[o.material]){if(done.has(mat))continue;done.add(mat);/* The cabinet wood deliberately uses the approved window-frame caramel. COLOR_0/AO are disabled only here because they contain the obsolete dark cabinet palette; normalMap retains the carved relief. */if(/^Material_3\./.test(mat.name)){mat.map=null;mat.aoMap=null;mat.vertexColors=false;mat.color.set('#fffefa');mat.emissive.set('#ffffff');mat.emissiveIntensity=.10;mat.roughness=.46;mat.needsUpdate=true;continue}if(/^Material_[024]\./.test(mat.name)){mat.map=null;mat.aoMap=null;mat.vertexColors=false;mat.color.set(windowWood);mat.roughness=.70;mat.needsUpdate=true}}})}
-function addCabinetShelfProps(cabinet){const props=new T.Group();props.name='cabinet_shelf_pastries';const glass=new T.MeshStandardMaterial({color:0xffe6d3,roughness:.28,metalness:.02,transparent:true,opacity:.78}),cream=new T.MeshStandardMaterial({color:0xfffffa,roughness:.48}),berry=new T.MeshStandardMaterial({color:0xc95b92,roughness:.42}),honey=new T.MeshStandardMaterial({color:0xeab449,roughness:.36,metalness:.05}),biscuit=new T.MeshStandardMaterial({color:0xe8a259,roughness:.68}),label=new T.MeshStandardMaterial({color:0xfff5dc,roughness:.7}),cork=new T.MeshStandardMaterial({color:0x7b3924,roughness:.84});const jarBody=new T.CylinderGeometry(.105,.12,.23,10),jarLid=new T.CylinderGeometry(.11,.11,.035,10),cookieGeo=new T.CylinderGeometry(.10,.10,.045,10),cupBase=new T.CylinderGeometry(.10,.13,.10,10),cupTop=new T.SphereGeometry(.115,10,7);function jar(z,y,fill){const g=new T.Group(),body=new T.Mesh(jarBody,glass),jam=new T.Mesh(new T.CylinderGeometry(.092,.102,.13,10),fill),lid=new T.Mesh(jarLid,honey),tag=new T.Mesh(new T.BoxGeometry(.105,.07,.008),label);body.position.y=.115;jam.position.y=.082;lid.position.y=.245;tag.position.set(-.106,.12,0);g.add(body,jam,lid,tag);g.position.set(3.17,y,z);props.add(g)}function cookie(z,y){const c=new T.Mesh(cookieGeo,biscuit);c.rotation.x=Math.PI/2;c.position.set(3.15,y+.06,z);props.add(c);for(const dz of [-.025,.025]){const chip=new T.Mesh(new T.SphereGeometry(.014,6,5),cork);chip.position.set(3.105,y+.065,z+dz);props.add(chip)}}function cupcake(z,y,topping){const g=new T.Group(),base=new T.Mesh(cupBase,biscuit),top=new T.Mesh(cupTop,topping);base.position.y=.05;top.position.y=.13;top.scale.set(1,.75,1);g.add(base,top);g.position.set(3.16,y,z);props.add(g)}jar(-.48,.70,berry);cookie(-.15,.70);jar(.28,.70,honey);cupcake(.58,1.17,cream);jar(.12,1.17,berry);cookie(-.38,1.17);jar(-.50,1.65,honey);cupcake(-.05,1.65,berry);jar(.40,1.65,berry);cabinet.add(props)}
-/* Final shelf arrangement: every prop has its physical base at y=0 and is
-   placed at a measured shelf plane.  The three z positions are the centres
-   of the three Gothic compartments, so nothing overlaps a vertical mullion. */
-function addCabinetShelfPropsAligned(cabinet){const props=new T.Group();props.name='cabinet_shelf_pastries';const glass=new T.MeshStandardMaterial({color:0xffe6d3,roughness:.28,metalness:.02,transparent:true,opacity:.78}),cream=new T.MeshStandardMaterial({color:0xfffffa,roughness:.48}),berry=new T.MeshStandardMaterial({color:0xc95b92,roughness:.42}),honey=new T.MeshStandardMaterial({color:0xeab449,roughness:.36,metalness:.05}),biscuit=new T.MeshStandardMaterial({color:0xe8a259,roughness:.68}),label=new T.MeshStandardMaterial({color:0xfff5dc,roughness:.7});const jarBody=new T.CylinderGeometry(.105,.12,.23,10),jarLid=new T.CylinderGeometry(.11,.11,.035,10),cupBase=new T.CylinderGeometry(.10,.13,.10,10),cupTop=new T.SphereGeometry(.115,10,7);function jar(z,y,fill){const g=new T.Group(),body=new T.Mesh(jarBody,glass),jam=new T.Mesh(new T.CylinderGeometry(.092,.102,.13,10),fill),lid=new T.Mesh(jarLid,honey),tag=new T.Mesh(new T.BoxGeometry(.105,.07,.008),label);body.position.y=.115;jam.position.y=.082;lid.position.y=.245;tag.position.set(-.106,.12,0);g.add(body,jam,lid,tag);g.position.set(3.17,y,z);props.add(g)}function cupcake(z,y,topping){const g=new T.Group(),base=new T.Mesh(cupBase,biscuit),top=new T.Mesh(cupTop,topping);base.position.y=.05;top.position.y=.13;top.scale.set(1,.75,1);g.add(base,top);g.position.set(3.16,y,z);props.add(g)}const bays=[-.46,0,.46],shelves=[.48,.96,1.44];jar(bays[0],shelves[0],berry);cupcake(bays[1],shelves[0],cream);jar(bays[2],shelves[0],honey);cupcake(bays[0],shelves[1],berry);jar(bays[1],shelves[1],honey);cupcake(bays[2],shelves[1],cream);jar(bays[0],shelves[2],honey);cupcake(bays[1],shelves[2],berry);jar(bays[2],shelves[2],berry);cabinet.add(props)}
-addCabinetShelfProps=addCabinetShelfPropsAligned;
-// A small, shared-geometry shelf set.  Each coordinate is the *bottom* of an
-// item on a measured shelf plane, keeping the display pretty without adding
-// a separate GLB, texture, or draw call per jar.
-function addCabinetShelfPropsOptimized(cabinet){const props=new T.Group();props.name='cabinet_shelf_pastries';const glass=new T.MeshStandardMaterial({color:0xfff0e5,roughness:.25,metalness:.02,transparent:true,opacity:.72}),gold=new T.MeshStandardMaterial({color:0xe9bd55,roughness:.3,metalness:.36}),berry=new T.MeshStandardMaterial({color:0xd864a0,roughness:.38}),honey=new T.MeshStandardMaterial({color:0xf0bd62,roughness:.4}),cream=new T.MeshStandardMaterial({color:0xfffbef,roughness:.5}),biscuit=new T.MeshStandardMaterial({color:0xe6a15e,roughness:.64}),label=new T.MeshStandardMaterial({color:0xfff3d7,roughness:.72});const jarGeo=new T.CylinderGeometry(.09,.105,.20,12),fillGeo=new T.CylinderGeometry(.077,.09,.115,12),lidGeo=new T.CylinderGeometry(.105,.105,.028,12),tagGeo=new T.BoxGeometry(.086,.047,.006),cakeGeo=new T.CylinderGeometry(.095,.12,.095,12),frostGeo=new T.SphereGeometry(.115,12,8),tinGeo=new T.BoxGeometry(.16,.11,.12);const jars=[[-.26,.52,berry], [.26,.52,honey],[-.26,1.48,honey],[.26,1.48,berry]],cakes=[[-.24,1.00,berry],[.24,1.00,cream]],tins=[[0,.52],[0,1.48]];const make=(geo,mat,count)=>new T.InstancedMesh(geo,mat,count),place=(inst,i,x,y,z,sx=1,sy=1,sz=1)=>{const m=new T.Matrix4().compose(new T.Vector3(3.17+x,y,z),new T.Quaternion(),new T.Vector3(sx,sy,sz));inst.setMatrixAt(i,m);inst.instanceMatrix.needsUpdate=true};const bodies=make(jarGeo,glass,jars.length),lids=make(lidGeo,gold,jars.length),tags=make(tagGeo,label,jars.length),fillsByColor=[[berry,[]],[honey,[]]];jars.forEach(([z,y,col],i)=>{place(bodies,i,0,y+.10,z);place(lids,i,0,y+.214,z);place(tags,i,-.096,y+.108,z-.002);fillsByColor.find(v=>v[0]===col)[1].push([i,z,y])});props.add(bodies,lids,tags);for(const [mat,entries] of fillsByColor){const fills=make(fillGeo,mat,entries.length);entries.forEach(([_,z,y],i)=>place(fills,i,0,y+.065,z));props.add(fills)}const bases=make(cakeGeo,biscuit,cakes.length),berryFrost=make(frostGeo,berry,1),creamFrost=make(frostGeo,cream,1);cakes.forEach(([z,y,col],i)=>{place(bases,i,0,y+.048,z);const target=col===berry?berryFrost:creamFrost;place(target,0,0,y+.125,z,1,.72,1)});props.add(bases,berryFrost,creamFrost);const tinsMesh=make(tinGeo,biscuit,tins.length),tinLabels=make(tagGeo,label,tins.length);tins.forEach(([z,y],i)=>{place(tinsMesh,i,0,y+.055,z);place(tinLabels,i,-.083,y+.067,z-.064,1,1,1)});props.add(tinsMesh,tinLabels);cabinet.add(props)}
-addCabinetShelfProps=addCabinetShelfPropsOptimized;
-const addCabinetShelfPropsAtBack=addCabinetShelfProps;
-addCabinetShelfProps=cabinet=>{addCabinetShelfPropsAtBack(cabinet);/* Cabinet face is on -X; this seats props just behind the mullions without hiding them in the back board. */cabinet.getObjectByName('cabinet_shelf_pastries').position.x=.30};
+function addCabinetShelfProps(cabinet){
+  const props=new T.Group();
+  props.name='cabinet_shelf_pastries';
+  const matte=new T.MeshStandardMaterial({roughness:.65});
+  const glaze=new T.MeshStandardMaterial({roughness:.28});
+  const batches=new Map();
+  const disc=new T.CylinderGeometry(1,1,1,12);
+  const frosting=new T.SphereGeometry(1,12,8);
+  const label=new T.BoxGeometry(1,1,1);
+  const bottle=new T.LatheGeometry([
+    [0,0],[.067,0],[.086,.025],[.091,.088],[.083,.131],
+    [.043,.167],[.031,.174],[.031,.211],[.043,.214],[.043,.228],[0,.228]
+  ].map(([x,y])=>new T.Vector2(x,y)),12);
+  const place=(geometry,material,color,x,y,z,sx=1,sy=1,sz=1)=>{
+    if(!batches.has(geometry))batches.set(geometry,{material,items:[]});
+    batches.get(geometry).items.push({color,matrix:new T.Matrix4().makeScale(sx,sy,sz).setPosition(x,y,z)});
+  };
+
+  cabinet.updateMatrixWorld(true);
+  const shelfMesh=cabinet.getObjectByName('main_structure_MESH');
+  const ray=new T.Raycaster();
+  const x=3.46;
+  // Search each level from just above its board, using the actual cabinet mesh.
+  const shelfHeight=(level,z)=>{
+    ray.set(new T.Vector3(x,[.69,1.11,1.53][level],z),new T.Vector3(0,-1,0));
+    return ray.intersectObject(shelfMesh,true).find(hit=>hit.distance<.18)?.point.y;
+  };
+  const bays=[-.49,.05,.59];
+  const display=[
+    ['potion','cookies','potion'],
+    ['cake','potion','cake'],
+    ['potion','cake','cookies']
+  ];
+  const colors=[0xb84983,0xd88138,0x3eaa9a];
+  display.forEach((items,level)=>items.forEach((type,bay)=>{
+    const z=bays[bay],y=shelfHeight(level,z);
+    if(y===undefined)return;
+    const color=colors[(level+bay)%colors.length];
+    if(type==='potion'){
+      place(bottle,glaze,color,x,y,z);
+      place(disc,matte,0xb97947,x,y+.236,z,.031,.026,.031);
+      place(label,matte,0xffe8b9,x-.089,y+.087,z,.009,.046,.059);
+    }else if(type==='cake'){
+      place(disc,matte,0xffebcb,x,y+.008,z,.123,.016,.123);
+      place(disc,matte,0xbf7a48,x,y+.056,z,.094,.08,.094);
+      place(disc,matte,0xffdaaa,x,y+.058,z,.097,.014,.097);
+      place(frosting,glaze,color,x,y+.097,z,.096,.046,.096);
+      place(frosting,glaze,0xa32850,x-.014,y+.148,z,.021,.02,.021);
+    }else{
+      place(disc,matte,0xffebcb,x,y+.008,z,.117,.016,.117);
+      for(let i=0;i<3;i++){
+        place(disc,matte,i===1?0xc58640:0xeab366,x+i*.013,y+.03+i*.026,z-i*.018,.076,.026,.076);
+      }
+      for(const [dx,dz] of [[-.025,.02],[.023,-.015],[.044,-.047]]){
+        place(frosting,glaze,0x77402e,x+dx,y+.096,z+dz,.012,.006,.012);
+      }
+    }
+  }));
+
+  const tint=new T.Color();
+  for(const [geometry,{material,items}] of batches){
+    const mesh=new T.InstancedMesh(geometry,material,items.length);
+    items.forEach(({matrix,color},index)=>{
+      mesh.setMatrixAt(index,matrix);
+      mesh.setColorAt(index,tint.setHex(color));
+    });
+    props.add(mesh);
+  }
+  cabinet.add(props);
+}
 try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
 document.querySelector('#quality').value='low';document.querySelector('#quality').onchange=e=>{quality=e.target.value;resetWorld()};let doorPov=false,firstPerson=false;const moveKeys=new Set(),moveClock=new T.Clock(),walkForward=new T.Vector3(),walkRight=new T.Vector3();const resetView=()=>{firstPerson=false;moveKeys.clear();camera.fov=39;camera.updateProjectionMatrix();camera.position.set(-10,8,13);controls.target.set(0,1.8,0);controls.update()};document.querySelector('#reset').onclick=resetView;document.querySelector('#doorPov').onclick=()=>{doorPov=!doorPov;const button=document.querySelector('#doorPov');if(doorPov){firstPerson=true;camera.fov=58;camera.updateProjectionMatrix();camera.position.set(-4.25,1.65,.55);controls.target.set(-3.02,1.35,-2.82);button.textContent='Exit First-person'}else{resetView();button.textContent='First-person'}controls.update()};addEventListener('keydown',e=>{if(!firstPerson)return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){moveKeys.add(e.code);e.preventDefault()}});addEventListener('keyup',e=>moveKeys.delete(e.code));function updateFirstPerson(dt){if(!firstPerson||!moveKeys.size)return;camera.getWorldDirection(walkForward);walkForward.y=0;if(walkForward.lengthSq()<.0001)return;walkForward.normalize();walkRight.crossVectors(walkForward,camera.up).normalize();const step=2.35*dt;if(moveKeys.has('ArrowUp')||moveKeys.has('KeyW'))camera.position.addScaledVector(walkForward,step);if(moveKeys.has('ArrowDown')||moveKeys.has('KeyS'))camera.position.addScaledVector(walkForward,-step);if(moveKeys.has('ArrowRight')||moveKeys.has('KeyD'))camera.position.addScaledVector(walkRight,step);if(moveKeys.has('ArrowLeft')||moveKeys.has('KeyA'))camera.position.addScaledVector(walkRight,-step);camera.position.x=T.MathUtils.clamp(camera.position.x,-3.55,3.30);camera.position.z=T.MathUtils.clamp(camera.position.z,-2.48,3.12);camera.position.y=1.65;controls.target.copy(camera.position).add(walkForward)}
 function setRenderProfile(profile){const visual=profile==='visual';renderer.setPixelRatio(visual?Math.min(devicePixelRatio,1.35):.65);renderer.shadowMap.enabled=visual;for(const b of batches){b.inst.castShadow=visual&&b.instances<4;b.inst.receiveShadow=visual&&b.instances<4}}
@@ -96,10 +192,10 @@ const doorLeafParts=new Set(Array.from({length:52},(_,i)=>`group105-prototype${4
 let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3,.06,-2.84),new T.Quaternion(),new T.Vector3(1.23,1.19,1.12)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
 function updateDoor(){doorAngle=T.MathUtils.lerp(doorAngle,doorOpen?-Math.PI/2:0,.12);doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of batches){if(!doorLeafParts.has(batch.asset.id))continue;if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorSwing.clone().multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true}}
 setInterval(updateDoor,16);
-renderer.domElement.addEventListener('pointerdown',e=>pointerStart=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const mouse=new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const first=ray.intersectObjects(interactive.children,true)[0];if(first){let node=first.object;while(node&&!/^drawer_0[123]_ROOT$/i.test(node.name))node=node.parent;if(node){node.userData.open=!node.userData.open;lastAction=`cabinet drawer ${node.userData.open?'open':'closed'}`;return}}const hit=ray.intersectObjects(world.children,false)[0],batch=hit?.object.userData.batch;if(!batch)return;let slot=-1;for(let i=0;i<counterDrawers.length;i++)if(counterDrawers[i].items.some(item=>item.batch===batch&&item.index===hit.instanceId))slot=i;if(slot<0&&batch.asset.group===103){const m=new T.Matrix4();batch.inst.getMatrixAt(hit.instanceId,m);const p=new T.Vector3().setFromMatrixPosition(m);if(p.x>.5&&p.x<1.8&&p.z>-2.0+counterForwardShift-.32&&p.z<-1.25+counterForwardShift-.32&&p.y>.4&&p.y<1.55)slot=Math.max(0,Math.min(2,Math.round((p.y-.68)/.29)))}if(slot>=0){toggleCounterDrawer(slot);lastAction=`counter drawer ${slot+1} ${counterDrawers[slot].open?'open':'closed'}`}});
+renderer.domElement.addEventListener('pointerdown',e=>pointerStart=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const mouse=new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const first=ray.intersectObjects(interactive.children,true)[0];if(first){let node=first.object;while(node&&!/^drawer_0[123]_ROOT$/i.test(node.name))node=node.parent;if(node){node.userData.open=!node.userData.open;lastAction=`cabinet drawer ${node.userData.open?'open':'closed'}`;return}}const hit=ray.intersectObjects(world.children,false)[0],batch=hit?.object.userData.batch;if(!batch)return;const fixture=batch.fixtureParts?.[hit.instanceId];if(fixture){fixture.open=!fixture.open;lastAction=`${fixture.name} ${fixture.open?'open':'closed'}`;return}let slot=-1;for(let i=0;i<counterDrawers.length;i++)if(counterDrawers[i].items.some(item=>item.batch===batch&&item.index===hit.instanceId))slot=i;if(slot<0&&batch.asset.group===103){const m=new T.Matrix4();batch.inst.getMatrixAt(hit.instanceId,m);const p=new T.Vector3().setFromMatrixPosition(m);if(p.x>.5&&p.x<1.8&&p.z>-2.0+counterForwardShift-.32&&p.z<-1.25+counterForwardShift-.32&&p.y>.4&&p.y<1.55)slot=Math.max(0,Math.min(2,Math.round((p.y-.68)/.29)))}if(slot>=0){toggleCounterDrawer(slot);lastAction=`counter drawer ${slot+1} ${counterDrawers[slot].open?'open':'closed'}`}});
 const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));doorClickTarget.name='door_click_target';doorClickTarget.position.copy(entranceCenter);interactive.add(doorClickTarget);
-// Capture phase wins for the door target, so a moving door cannot receive a
-// second, conflicting click through one of its InstancedMesh fragments.
-renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);if(ray.intersectObject(doorClickTarget,false).length){doorOpen=!doorOpen;lastAction=`door ${doorOpen?'open':'closed'}`;pointerStart=null}},true);
+// Keep the entrance clickable while its leaf moves. A fixture in front of
+// the doorway takes priority over the fixed entrance target.
+renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const entranceHit=ray.intersectObject(doorClickTarget,false)[0];if(!entranceHit)return;const foreground=ray.intersectObjects(world.children,false)[0];if(foreground?.distance<entranceHit.distance&&foreground.object.userData.batch?.fixtureParts?.[foreground.instanceId])return;doorOpen=!doorOpen;lastAction=`door ${doorOpen?'open':'closed'}`;pointerStart=null},true);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-renderer.setAnimationLoop(()=>{updateFirstPerson(Math.min(.05,moveClock.getDelta()));controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());updateFirstPerson(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
