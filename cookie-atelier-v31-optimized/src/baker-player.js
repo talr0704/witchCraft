@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createBakerGestures} from './baker-gestures.js';
 
 const directions={
   ArrowUp:[0,1],KeyW:[0,1],
@@ -15,6 +16,7 @@ const obstacles=[
   [3.07,3.78,-.91,1.05] // tall cabinet
 ];
 const radius=.18;
+const gestureKeys={KeyE:'Wave',KeyQ:'Bow',KeyF:'Cheer'};
 
 function isWalkable(x,z){
   return x>=-3.47&&x<=3.45&&z>=-2.48&&z<=2.95&&
@@ -25,10 +27,10 @@ function isWalkable(x,z){
 export function createBakerPlayer({camera,controls}){
   const playButton=document.querySelector('#play-violet');
   const playerControls=document.querySelector('#violet-controls');
-  const waveButton=document.querySelector('#violet-wave');
+  const sprintButton=document.querySelector('#violet-sprint');
   const keys=new Set(),touchDirections=new Map();
   const forward=new T.Vector3(),right=new T.Vector3(),velocity=new T.Vector3(),shift=new T.Vector3();
-  let actor,mixer,actions,current,playing=false;
+  let actor,mixer,actions,current,playing=false,sprintOnTouch=false;
 
   function clearInput(){
     keys.clear();
@@ -46,6 +48,8 @@ export function createBakerPlayer({camera,controls}){
   function setView(enabled){
     playing=enabled;
     clearInput();
+    sprintOnTouch=false;
+    sprintButton.setAttribute('aria-pressed','false');
     playButton.setAttribute('aria-pressed',String(playing));
     playButton.textContent=playing?'מבט על החנות':'שחקי בתור ויולט';
     playerControls.hidden=!playing;
@@ -63,16 +67,26 @@ export function createBakerPlayer({camera,controls}){
     controls.update();
   }
 
-  function wave(){
-    if(playing&&!document.querySelector('dialog[open]'))animate('Wave');
+  function gesture(name){
+    if(playing&&!document.querySelector('dialog[open]'))animate(name);
   }
 
   playButton.onclick=()=>setView(!playing);
   document.querySelector('#reset').onclick=()=>setView(false);
-  waveButton.onclick=wave;
+  for(const button of playerControls.querySelectorAll('[data-gesture]')){
+    button.onclick=()=>gesture(button.dataset.gesture);
+  }
+  sprintButton.onclick=()=>{
+    sprintOnTouch=!sprintOnTouch;
+    sprintButton.setAttribute('aria-pressed',String(sprintOnTouch));
+  };
   addEventListener('keydown',event=>{
     if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
-    if(event.code==='KeyE'&&!event.repeat)wave();
+    if(gestureKeys[event.code]&&!event.repeat)gesture(gestureKeys[event.code]);
+    if(event.code==='ShiftLeft'||event.code==='ShiftRight'){
+      keys.add(event.code);
+      return;
+    }
     if(!directions[event.code])return;
     event.preventDefault();
     keys.add(event.code);
@@ -96,15 +110,20 @@ export function createBakerPlayer({camera,controls}){
     attach(root,clips){
       actor=root;
       mixer=new T.AnimationMixer(root);
-      actions=Object.fromEntries(['Idle','Walk','Wave'].map(name=>{
-        const clip=T.AnimationClip.findByName(clips,name);
+      const idle=T.AnimationClip.findByName(clips,'Idle');
+      if(!idle)throw new Error('Missing Violet animation: Idle');
+      const availableClips=[...clips,...createBakerGestures(actor,idle)];
+      actions=Object.fromEntries(['Idle','Walk','Wave','Bow','Cheer'].map(name=>{
+        const clip=T.AnimationClip.findByName(availableClips,name);
         if(!clip)throw new Error('Missing Violet animation: '+name);
         return [name,mixer.clipAction(clip)];
       }));
-      actions.Wave.setLoop(T.LoopOnce,1);
-      actions.Wave.clampWhenFinished=true;
+      for(const name of Object.values(gestureKeys)){
+        actions[name].setLoop(T.LoopOnce,1);
+        actions[name].clampWhenFinished=true;
+      }
       mixer.addEventListener('finished',event=>{
-        if(event.action===current&&current===actions.Wave)animate('Idle');
+        if(event.action===current)animate('Idle');
       });
       animate('Idle');
       playButton.disabled=false;
@@ -115,9 +134,11 @@ export function createBakerPlayer({camera,controls}){
         if(document.querySelector('dialog[open]'))clearInput();
         let x=0,z=0;
         for(const key of new Set([...keys,...touchDirections.values()])){
+          if(!directions[key])continue;
           x+=directions[key][0];
           z+=directions[key][1];
         }
+        const sprint=sprintOnTouch||keys.has('ShiftLeft')||keys.has('ShiftRight');
         shift.set(0,0,0);
         if(x||z){
           camera.getWorldDirection(forward);
@@ -125,7 +146,7 @@ export function createBakerPlayer({camera,controls}){
           if(forward.lengthSq()<.0001)forward.set(0,0,-1);
           forward.normalize();
           right.crossVectors(forward,camera.up).normalize();
-          velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar(1.65*dt);
+          velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar((sprint?2.55:1.65)*dt);
           const position=actor.position;
           if(isWalkable(position.x+velocity.x,position.z))shift.x=velocity.x;
           if(isWalkable(position.x+shift.x,position.z+velocity.z))shift.z=velocity.z;
@@ -138,7 +159,10 @@ export function createBakerPlayer({camera,controls}){
             actor.rotation.y+=turn*(1-Math.exp(-16*dt));
           }
         }
-        if(shift.lengthSq()>0)animate('Walk');
+        if(shift.lengthSq()>0){
+          animate('Walk');
+          actions.Walk.setEffectiveTimeScale(sprint?1.48:1);
+        }
         else if(current===actions.Walk)animate('Idle');
       }
       mixer.update(dt);
