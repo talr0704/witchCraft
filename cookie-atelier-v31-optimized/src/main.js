@@ -235,7 +235,7 @@ async function loadBaker(){
     const bounds=new T.Box3().setFromObject(baker,true);
     const height=bounds.max.y-bounds.min.y;
     if(!Number.isFinite(height)||height<=0)throw new Error('Invalid baker bounds');
-    const scale=1.75/height;
+    const scale=2.10/height;
     const center=bounds.getCenter(new T.Vector3());
     baker.scale.setScalar(scale);
     baker.position.set(.06-center.x*scale,.06-bounds.min.y*scale,-2.02-center.z*scale);
