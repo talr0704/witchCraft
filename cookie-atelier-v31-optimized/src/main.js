@@ -28,6 +28,14 @@ const matrix=a=>blenderToThree.clone().multiply(new T.Matrix4().set(...a)).multi
 const supportColumnParts=new Set(['group36-prototype46','group36-prototype47','group36-prototype48','group36-prototype49','group36-prototype50','group36-prototype51','group36-prototype52']);
 function advanceSupportColumns(){for(const asset of manifest.assets){if(!supportColumnParts.has(asset.id))continue;for(const p of asset.placement_matrices){const x=p[3],z=-p[7];if(Math.abs(z+2.72)<.08)p[7]-=.14;else if(Math.abs(x-3.72)<.08)p[3]-=.14}}}
 const counterForwardShift=.97;
+const entranceCenter=new T.Vector3(-3,1.48,-2.66);
+// Group 104 contains both the table and the book. Its front starts at Blender -Y.
+const bookTableCenter=new T.Vector3(-.35,-.69,0);
+const bookTableDestination=new T.Vector3(.17,-2.17,0);
+const bookTableAngle=Math.atan2(-entranceCenter.z-bookTableDestination.y,entranceCenter.x-bookTableDestination.x)+Math.PI/2;
+const bookTableTransform=new T.Matrix4().makeTranslation(bookTableDestination.x,bookTableDestination.y,0)
+  .multiply(new T.Matrix4().makeRotationZ(bookTableAngle))
+  .multiply(new T.Matrix4().makeTranslation(-bookTableCenter.x,-bookTableCenter.y,0));
 function arrangeShop(){
   // Capture groups 64–102 are the two entrance railings and the three steps.
   manifest.assets=manifest.assets.filter(({group})=>group<64||group>102);
@@ -36,6 +44,10 @@ function arrangeShop(){
   for(const asset of manifest.assets){
     if(asset.group===103){
       for(const placement of asset.placement_matrices)placement[7]-=counterForwardShift;
+    }
+    if(asset.group===104){
+      asset.placement_matrices=asset.placement_matrices.map(placement=>
+        bookTableTransform.clone().multiply(new T.Matrix4().set(...placement)).transpose().toArray());
     }
     if(asset.group===106){
       for(const placement of asset.placement_matrices){
@@ -85,7 +97,7 @@ let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T
 function updateDoor(){doorAngle=T.MathUtils.lerp(doorAngle,doorOpen?-Math.PI/2:0,.12);doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of batches){if(!doorLeafParts.has(batch.asset.id))continue;if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorSwing.clone().multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true}}
 setInterval(updateDoor,16);
 renderer.domElement.addEventListener('pointerdown',e=>pointerStart=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const mouse=new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const first=ray.intersectObjects(interactive.children,true)[0];if(first){let node=first.object;while(node&&!/^drawer_0[123]_ROOT$/i.test(node.name))node=node.parent;if(node){node.userData.open=!node.userData.open;lastAction=`cabinet drawer ${node.userData.open?'open':'closed'}`;return}}const hit=ray.intersectObjects(world.children,false)[0],batch=hit?.object.userData.batch;if(!batch)return;let slot=-1;for(let i=0;i<counterDrawers.length;i++)if(counterDrawers[i].items.some(item=>item.batch===batch&&item.index===hit.instanceId))slot=i;if(slot<0&&batch.asset.group===103){const m=new T.Matrix4();batch.inst.getMatrixAt(hit.instanceId,m);const p=new T.Vector3().setFromMatrixPosition(m);if(p.x>.5&&p.x<1.8&&p.z>-2.0+counterForwardShift-.32&&p.z<-1.25+counterForwardShift-.32&&p.y>.4&&p.y<1.55)slot=Math.max(0,Math.min(2,Math.round((p.y-.68)/.29)))}if(slot>=0){toggleCounterDrawer(slot);lastAction=`counter drawer ${slot+1} ${counterDrawers[slot].open?'open':'closed'}`}});
-const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));doorClickTarget.name='door_click_target';doorClickTarget.position.set(-3,1.48,-2.66);interactive.add(doorClickTarget);
+const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));doorClickTarget.name='door_click_target';doorClickTarget.position.copy(entranceCenter);interactive.add(doorClickTarget);
 // Capture phase wins for the door target, so a moving door cannot receive a
 // second, conflicting click through one of its InstancedMesh fragments.
 renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);if(ray.intersectObject(doorClickTarget,false).length){doorOpen=!doorOpen;lastAction=`door ${doorOpen?'open':'closed'}`;pointerStart=null}},true);
