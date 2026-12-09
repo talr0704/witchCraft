@@ -23,7 +23,6 @@ function refreshBook(){
 
   const order=shopCatalog[index];
   const complete=delivered.has(order.id);
-  document.querySelector('#shop-theme').textContent=order.theme;
   document.querySelector('#shop-customer').textContent=order.witch;
   document.querySelector('#shop-house').textContent=order.house;
   document.querySelector('#shop-order-note').textContent='״'+order.note+'״';
