@@ -1,4 +1,4 @@
-import {createBakerPlayer} from './baker-player.js?v=mouse-target-1';
+import {createBakerPlayer} from './baker-player.js?v=space-interaction-1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';

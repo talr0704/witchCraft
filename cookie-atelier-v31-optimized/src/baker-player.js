@@ -42,10 +42,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
   }
 
   function getSelection(refresh=false){
-    if(!mousePosition){
-      const target=nearestInteraction(actor.position);
-      return target?{target,slot:Number(drawerPicker.value)}:undefined;
-    }
+    if(!mousePosition)return nearbySelection();
     const now=performance.now();
     const viewChanged=!pickedFrom.equals(camera.position)||!pickedRotation.equals(camera.quaternion);
     if(refresh||(now>=nextMousePick&&(mouseDirty||viewChanged||now-lastMousePick>=750))){
@@ -56,7 +53,13 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
       lastMousePick=now;
       nextMousePick=now+75;
     }
-    return mouseSelection&&inRange(mouseSelection.target,actor.position)?mouseSelection:undefined;
+    if(mouseSelection&&inRange(mouseSelection.target,actor.position))return mouseSelection;
+    return nearbySelection();
+  }
+
+  function nearbySelection(){
+    const target=nearestInteraction(actor.position);
+    return target?{target,slot:Number(drawerPicker.value)}:undefined;
   }
 
   canvas.addEventListener('pointermove',event=>{
