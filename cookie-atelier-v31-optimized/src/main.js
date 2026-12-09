@@ -78,7 +78,12 @@ function registerFixturePart(batch,index,base){
   const prototype=Number(id.split('prototype')[1]);
   let motion;
   if(group===106&&prototype>=30&&prototype<=33)motion=fixtureMotion[0];
-  if(group===103&&prototype>=39&&prototype<=64)motion=fixtureMotion[base.elements[12]<-.54?1:2];
+  if(group===103&&prototype>=39&&prototype<=64){
+    // The left arch halves have their offsets baked into the mesh, so their
+    // placement origin is zero just like the right arch halves (63 and 64).
+    const leftArch=prototype===51||prototype===52;
+    motion=fixtureMotion[leftArch||base.elements[12]<-.54?1:2];
+  }
   if(!motion)return;
   (batch.fixtureParts??=[])[index]=motion;
   motion.items.push({inst:batch.inst,index,base});
