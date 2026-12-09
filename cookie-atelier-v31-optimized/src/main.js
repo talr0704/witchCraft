@@ -224,5 +224,28 @@ const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasi
 // Keep the entrance clickable while its leaf moves. A fixture in front of
 // the doorway takes priority over the fixed entrance target.
 renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const entranceHit=ray.intersectObject(doorClickTarget,false)[0];if(!entranceHit)return;const foreground=ray.intersectObjects(world.children,false)[0];if(foreground?.distance<entranceHit.distance&&(foreground.object.userData.batch?.fixtureParts?.[foreground.instanceId]||foreground.object.userData.batch?.asset.group===104))return;doorOpen=!doorOpen;lastAction=`door ${doorOpen?'open':'closed'}`;pointerStart=null},true);
+let bakerMixer;
+async function loadBaker(){
+  try{
+    const {scene:baker,animations}=await loader.loadAsync('../optimized-assets/characters/violet-idle.glb');
+    const idle=animations[0];
+    if(!idle)throw new Error('Missing Idle animation');
+    baker.name='Violet Charmbrew';
+    baker.updateMatrixWorld(true);
+    const bounds=new T.Box3().setFromObject(baker,true);
+    const height=bounds.max.y-bounds.min.y;
+    if(!Number.isFinite(height)||height<=0)throw new Error('Invalid baker bounds');
+    const scale=1.75/height;
+    const center=bounds.getCenter(new T.Vector3());
+    baker.scale.setScalar(scale);
+    baker.position.set(.06-center.x*scale,.06-bounds.min.y*scale,-2.02-center.z*scale);
+    scene.add(baker);
+    bakerMixer=new T.AnimationMixer(baker);
+    bakerMixer.clipAction(idle).play();
+  }catch(error){
+    console.warn('Baker failed to load',error);
+  }
+}
+loadBaker();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());updateFirstPerson(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());updateFirstPerson(dt);updateFixtures(dt);bakerMixer?.update(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
