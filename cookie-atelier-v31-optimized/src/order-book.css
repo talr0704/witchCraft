@@ -1,0 +1,64 @@
+@font-face{font-family:'Berkshire Swash';src:url('../order-art/fonts/berkshire-swash.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Nunito';src:url('../order-art/fonts/nunito.woff2') format('woff2');font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:'Heebo';src:url('../order-art/fonts/heebo.woff2') format('woff2');font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:'Frank Ruhl Libre';src:url('../order-art/fonts/frank-ruhl-libre.woff2') format('woff2');font-weight:600 700;font-style:normal;font-display:swap}
+
+#shop-orders{
+  box-sizing:border-box;border:0;padding:0;max-width:none;max-height:94dvh;
+  width:min(1060px,96vw,141dvh);color:#492319;background:#f7ddbc;
+  border-radius:11px;box-shadow:0 18px 80px #2814118c;
+  font:400 clamp(13px,1.55vw,17px)/1.48 Nunito,Heebo,sans-serif;
+}
+#shop-orders::backdrop{background:#2c1525bd}
+.book-spread{
+  position:relative;isolation:isolate;aspect-ratio:3/2;
+  background:#f7ddbc url('../order-art/book.webp') center/100% 100% no-repeat;
+}
+.book-photo{
+  position:absolute;left:6.15%;top:13.75%;width:22.7%;height:47.35%;
+  object-fit:cover;object-position:center 35%;transform:rotate(-9.4deg);transform-origin:top left;
+}
+.book-clip{
+  position:absolute;inset:0;pointer-events:none;
+  background:inherit;clip-path:polygon(8.6% 1%,12% .6%,13.4% 3.5%,14.6% 14.7%,14.4% 16.5%,12.9% 17.7%,11.4% 16.7%,10.5% 14%,8.6% 4%);
+}
+.book-left{
+  position:absolute;inset:68% 55% 9% 7%;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55em;
+}
+.book-brand{font:400 clamp(23px,4vw,52px)/1.1 'Berkshire Swash',Georgia,serif;color:#75373b;text-align:center}
+.book-pages{display:flex;align-items:center;gap:.45em}
+.book-pages output{font-weight:800;min-width:4em;text-align:center}
+#shop-orders button{
+  cursor:pointer;background:#fff4df;border:1px solid #a47662;border-radius:8px;
+  margin:0;padding:.42em .65em;color:#592c38;font-weight:800;
+}
+#shop-orders button:disabled{opacity:.44;cursor:default}
+.book-close{position:absolute;z-index:1;right:5%;top:4.8%;margin:0}
+#shop-orders .book-close button{min-width:2.15em}
+.book-copy{position:absolute;inset:11% 8% 10% 54%;overflow:auto;overscroll-behavior:contain;padding:0 .18em}
+.book-copy h2,.book-copy h3{
+  color:#622e35;margin:0;font-family:'Berkshire Swash','Frank Ruhl Libre',Georgia,serif;
+}
+.book-copy h2{font-size:2em;line-height:1.08;font-weight:700;margin:.12em 0 .22em}
+.book-copy h3{font-size:1.26em;font-weight:600}
+.book-theme{font-weight:600;color:#794737;margin:0}
+.book-copy p,.book-copy blockquote{margin:.55em 0}
+.book-copy blockquote{border-inline-start:2px solid #b28066;padding-inline-start:.65em;color:#65343b}
+.book-copy ul{margin:.15em 0 .55em;padding-inline-start:1.1em;display:flex;flex-wrap:wrap;column-gap:1.6em}
+.book-label{font-weight:700}
+#shop-order-feedback{font-weight:800}
+#build-shop-order{
+  display:inline-block;background:#75364a;color:#fff6e7;border-radius:9px;padding:.48em .75em;
+  text-decoration:none;font-weight:800;
+}
+@media(max-width:720px),(max-height:480px){
+  #shop-orders{width:min(480px,94vw);font-size:15px}
+  .book-spread{aspect-ratio:auto;padding:20px 22px;background:linear-gradient(105deg,#f5d0a6,#ffe9cc 28%,#fae4c5 80%,#edc69e)}
+  .book-photo{position:relative;display:block;left:auto;top:auto;width:108px;height:145px;margin:0 auto .65em;border:5px solid #fff2d9;border-radius:3px;transform:rotate(-5deg);box-shadow:2px 4px 8px #64362466}
+  .book-clip{inset:14px auto auto calc(50% - 32px);width:10px;height:33px;clip-path:none;background:none;border:2px solid #936445;border-radius:7px;transform:rotate(-9deg)}
+  .book-left,.book-copy{position:static}
+  .book-left{gap:.35em;margin-bottom:.85em}
+  .book-close{right:12px;top:12px}
+  .book-copy{overflow:visible}
+}

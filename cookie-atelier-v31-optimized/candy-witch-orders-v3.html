@@ -82,11 +82,17 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   <form method="dialog"><button value="cancel" autofocus>ביטול</button> <button value="restart">איפוס המבנה</button></form>
 </dialog>
 <script type="module">
+import {shopCatalog} from './src/shop-catalog.js';
 import {firstOrder,readDelivered,recordDelivery} from './src/order-progress.js';
 
 const params=new URLSearchParams(location.search);
-const shopOrder=params.get('from')==='shop'&&params.get('order')===firstOrder.model;
-if(shopOrder&&readDelivered().has(firstOrder.model)){
+const requestedOrder=params.get('order');
+const shopOrder=params.get('from')==='shop'&&(
+  shopCatalog.find(order=>order.id===requestedOrder)||
+  (requestedOrder===firstOrder.model?firstOrder:null)
+);
+const orderId=order=>order.id??order.model;
+if(shopOrder&&readDelivered().has(orderId(shopOrder))){
   location.replace('./');
 }else try {
 const T = await import('three');
@@ -94,7 +100,7 @@ const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
 
 const scene = new T.Scene();
-scene.background = new T.Color('#25304b');
+scene.background = new T.Color(!shopOrder||shopOrder.model==='marshmallow'?'#25304b':'#f6e8d5');
 const renderer = new T.WebGLRenderer({ antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio,shopOrder?1.25:1.6));
 renderer.shadowMap.enabled = true;
@@ -1519,16 +1525,19 @@ function registerModel(id,build,target,distance) {
   build();
   models.set(id,{house,parts,roofs,target,distance,placed:new Set(),decorations:[],history:[]});
 }
-if(!shopOrder){
-registerModel('cottage',buildCottage,1.80,1);
-registerModel('bakery',buildBakery,1.46,1.10);
-registerModel('castle',buildCastle,1.88,1.18);
-registerModel('winter',buildWinterCottage,2.63,1.32);
-registerModel('cupcake',buildCupcakeShop,2.22,1.12);
-registerModel('moon',buildMoonHouse,2.28,1.14);
+const modelBuilders=[
+  ['cottage',buildCottage,1.80,1],
+  ['bakery',buildBakery,1.46,1.10],
+  ['castle',buildCastle,1.88,1.18],
+  ['winter',buildWinterCottage,2.63,1.32],
+  ['cupcake',buildCupcakeShop,2.22,1.12],
+  ['moon',buildMoonHouse,2.28,1.14],
+  ['marshmallow',buildMarshmallowHouse,2.54,1.22]
+];
+for(const entry of modelBuilders){
+  if(!shopOrder||entry[0]===shopOrder.model)registerModel(...entry);
 }
-registerModel('marshmallow',buildMarshmallowHouse,2.54,1.22);
-let currentModel=models.get('marshmallow');
+let currentModel=models.get(shopOrder?.model??'marshmallow');
 ({house,parts,roofs}=currentModel);
 house.visible=true;
 
@@ -1605,7 +1614,7 @@ let tab='build', selected='base', ghost=null, finished=false;
 let stroke=null, paletteDrag=null, sceneTap=null, notice='';
 let reference=false, editorView=null;
 
-const orders=[
+const standaloneOrders=[
   firstOrder,
   {model:'cottage',witch:'מכשפת היער',house:'בית עוגיות',note:'בני לי בקתה קטנה מתחת לעצים. אני מזהה את הבית שלי לפי ספירלות השוקולד.',cookies:[['spiral',2]],icing:[['chocolate',1]],reward:35},
   {model:'bakery',witch:'מכשפת הריבות',house:'קונדיטוריית תות',note:'הקונדיטוריה נפתחת עם הזריחה. קשטי את הגג בפרחי ריבה ובזילוף תות.',cookies:[['jam',2]],icing:[['strawberry',2]],reward:40},
@@ -1614,7 +1623,8 @@ const orders=[
   {model:'cupcake',witch:'מכשפת המסיבות',house:'חנות קאפקייקס',note:'יש מסיבה הערב. קשטי את הכיפה בעוגיית חמאה ובעוגיית פרח, וזלפי תות ווניל.',cookies:[['butter',1],['flower',1]],icing:[['strawberry',1],['vanilla',1]],reward:40},
   {model:'moon',witch:'מכשפת הסהר',house:'סהר קקאו מכושף',note:'המדף שלי קטן. עוגיית קקאו אחת ופס שוקולד אחד יספיקו בהחלט.',cookies:[['cocoa',1]],icing:[['chocolate',1]],reward:30}
 ];
-let delivered=new Set([...readDelivered()].filter(id=>orders.some(order=>order.model===id)));
+const orders=shopOrder?[shopOrder]:standaloneOrders;
+let delivered=readDelivered();
 let activeOrder=null;
 const orderBoard=document.getElementById('order-board');
 const orderButton=document.getElementById('open-orders');
@@ -1639,7 +1649,7 @@ function requirements(order,model) {
   ];
 }
 function totalCoins() {
-  return orders.filter(order=>delivered.has(order.model)).reduce((sum,order)=>sum+order.reward,0);
+  return orders.filter(order=>delivered.has(orderId(order))).reduce((sum,order)=>sum+order.reward,0);
 }
 function renderOrder() {
   orderBalance.textContent=totalCoins()+' מטבעות';
@@ -1657,7 +1667,7 @@ function renderOrder() {
   submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
 }
 function openOrderBoard(message='') {
-  orderMessage.textContent=message||delivered.size+' מתוך '+orders.length+' הזמנות נמסרו';
+  orderMessage.textContent=message||orders.filter(order=>delivered.has(orderId(order))).length+' מתוך '+orders.length+' הזמנות נמסרו';
   orderList.replaceChildren();
   for(const order of orders) {
     const card=document.createElement('li');
@@ -1667,7 +1677,7 @@ function openOrderBoard(message='') {
     const line=document.createElement('p');
     line.textContent=order.note;
     const action=document.createElement('button');
-    const complete=delivered.has(order.model);
+    const complete=delivered.has(orderId(order));
     action.textContent=complete?'נמסר':order===activeOrder?'חזרה להזמנה':'קבלי הזמנה · '+order.reward+' מטבעות';
     action.disabled=complete;
     action.onclick=()=>acceptOrder(order);
@@ -1699,14 +1709,14 @@ submitOrder.onclick=()=>{
   }
   const order=activeOrder;
   try {
-    delivered=recordDelivery(order.model);
+    delivered=recordDelivery(orderId(order));
   } catch {
     notice='לא הצלחנו לשמור את המסירה. אפשר לנסות שוב.';
     refresh();
     return;
   }
   if(shopOrder){
-    location.replace('./?delivery='+order.model);
+    location.replace('./?delivery='+orderId(order));
     return;
   }
   activeOrder=null;
@@ -2247,7 +2257,7 @@ refresh();
 resize();
 reset();
 if(shopOrder){
-  activeOrder=firstOrder;
+  activeOrder=shopOrder;
   renderOrder();
 }else{
   showReference(true);
