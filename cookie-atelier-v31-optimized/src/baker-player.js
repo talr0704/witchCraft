@@ -27,13 +27,12 @@ function isWalkable(x,z){
 export function createBakerPlayer({camera,controls,interactions}){
   const playButton=document.querySelector('#play-violet');
   const playerControls=document.querySelector('#violet-controls');
-  const sprintButton=document.querySelector('#violet-sprint');
   const interactButton=document.querySelector('#violet-interact');
   const drawerPicker=document.querySelector('#violet-drawer');
   const shopBook=document.querySelector('#shop-orders');
   const keys=new Set(),touchDirections=new Map();
   const forward=new T.Vector3(),right=new T.Vector3(),velocity=new T.Vector3(),shift=new T.Vector3();
-  let actor,mixer,actions,current,nearby,pending,playing=false,sprintOnTouch=false;
+  let actor,mixer,actions,current,nearby,pending,playing=false;
 
   function updateInteraction(target){
     if(nearby===target)return;
@@ -85,8 +84,6 @@ export function createBakerPlayer({camera,controls,interactions}){
     pending=null;
     updateInteraction(undefined);
     clearInput();
-    sprintOnTouch=false;
-    sprintButton.setAttribute('aria-pressed','false');
     playButton.setAttribute('aria-pressed',String(playing));
     playButton.textContent=playing?'מבט על החנות':'שחקי בתור ויולט';
     playerControls.hidden=!playing;
@@ -114,10 +111,6 @@ export function createBakerPlayer({camera,controls,interactions}){
   for(const button of playerControls.querySelectorAll('[data-gesture]')){
     button.onclick=()=>gesture(button.dataset.gesture);
   }
-  sprintButton.onclick=()=>{
-    sprintOnTouch=!sprintOnTouch;
-    sprintButton.setAttribute('aria-pressed',String(sprintOnTouch));
-  };
   addEventListener('keydown',event=>{
     if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
     if(event.code==='Space'){
@@ -126,10 +119,6 @@ export function createBakerPlayer({camera,controls,interactions}){
       return;
     }
     if(gestureKeys[event.code]&&!event.repeat)gesture(gestureKeys[event.code]);
-    if(event.code==='ShiftLeft'||event.code==='ShiftRight'){
-      keys.add(event.code);
-      return;
-    }
     if(!directions[event.code])return;
     event.preventDefault();
     keys.add(event.code);
@@ -185,7 +174,6 @@ export function createBakerPlayer({camera,controls,interactions}){
           x+=directions[key][0];
           z+=directions[key][1];
         }
-        const sprint=sprintOnTouch||keys.has('ShiftLeft')||keys.has('ShiftRight');
         shift.set(0,0,0);
         if(x||z){
           camera.getWorldDirection(forward);
@@ -193,7 +181,7 @@ export function createBakerPlayer({camera,controls,interactions}){
           if(forward.lengthSq()<.0001)forward.set(0,0,-1);
           forward.normalize();
           right.crossVectors(forward,camera.up).normalize();
-          velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar((sprint?2.55:1.65)*dt);
+          velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar(2.55*dt);
           const position=actor.position;
           if(isWalkable(position.x+velocity.x,position.z))shift.x=velocity.x;
           if(isWalkable(position.x+shift.x,position.z+velocity.z))shift.z=velocity.z;
@@ -208,7 +196,7 @@ export function createBakerPlayer({camera,controls,interactions}){
         }
         if(shift.lengthSq()>0){
           animate('Walk');
-          actions.Walk.setEffectiveTimeScale(sprint?1.48:1);
+          actions.Walk.setEffectiveTimeScale(1.48);
         }
         else if(current===actions.Walk)animate('Idle');
       }

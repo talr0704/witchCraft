@@ -1,4 +1,4 @@
-import {createBakerPlayer} from './baker-player.js?v=interactions-1';
+import {createBakerPlayer} from './baker-player.js?v=quick-step-1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
