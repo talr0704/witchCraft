@@ -1,0 +1,2265 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>בתי הממתקים של המכשפות</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f6e8d5;color:#552d1d;font:16px system-ui}
+canvas{display:block;touch-action:none}
+body{overflow:hidden}
+#tray{position:absolute;z-index:2;bottom:max(12px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;width:min(660px,calc(100% - 24px));padding:10px 12px;background:#fffaf4f5;border:1px solid #e8cfb2;border-radius:20px;box-shadow:0 6px 22px #713a211d}
+#tabs,#parts,#actions{display:flex;gap:6px;flex-wrap:wrap}
+#parts{margin:8px 0}
+#parts button{touch-action:none}
+#drag-label{position:fixed;top:0;left:0;z-index:5;pointer-events:none;translate:-50% calc(-100% - 14px);padding:7px 12px;border-radius:12px;background:#874222;color:#fffaf4;font-size:.85rem;box-shadow:0 4px 12px #552d1d44}
+button[aria-pressed="true"]{background:#874222;color:#fffaf4}
+button:disabled{opacity:.45;cursor:default}
+#progress{font-size:.78rem;color:#704630;margin:0 0 7px}
+#finish-dialog{border:0;border-radius:20px;color:inherit;background:#fffaf4;padding:23px;max-width:calc(100% - 28px)}
+#finish-dialog::backdrop{background:#46211455}
+@media(max-width:550px){header{top:9px;right:9px;padding:9px 12px;max-width:calc(100% - 18px)}h1{font-size:1.06rem}button{font-size:.81rem;padding:6px 9px}#tray{padding:8px}#parts{margin:5px 0}#progress{margin-bottom:4px}}header{position:absolute;z-index:1;top:18px;right:18px;padding:15px 19px;background:#fffaf1ed;border:1px solid #e8cfb2;border-radius:19px}
+h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{font:inherit;color:inherit;background:#f2d5af;border:0;padding:7px 13px;border-radius:12px;cursor:pointer}
+#models{display:flex;gap:6px;flex-wrap:wrap}
+#models button{font-size:.86rem}
+#tray{max-height:43dvh;overflow:auto}
+@media(max-width:550px){header{top:9px;right:9px;padding:9px 12px;max-width:calc(100% - 18px)}h1{font-size:1.05rem}#models button,#tray button{font-size:.8rem;padding:6px 8px}}
+#order-bar{display:flex;gap:8px;align-items:center;margin:0 0 7px}
+#return-shop{color:#784f28;font-size:.86rem}
+#order-balance{font-size:.81rem;color:#784f28}
+#active-order{border-top:1px solid #ead7c1;border-bottom:1px solid #ead7c1;padding:7px 0;margin:0 0 8px}
+#order-title{font-size:.87rem}
+#order-checks{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0;margin:5px 0;list-style:none;font-size:.78rem}
+#order-checks .done{color:#446a45}
+#order-board{width:min(560px,calc(100% - 24px));max-height:80dvh;padding:18px;border-radius:22px;border:1px solid #e6ceb5;background:#fff9f0;color:#552d1d}
+#order-board::backdrop{background:#2f2035a8}
+#order-board h2{margin:0 0 6px;font-size:1.25rem}
+#order-list{padding:0;margin:10px 0;list-style:none;display:grid;gap:8px}
+.order-card{padding:10px 12px;border:1px solid #ead6bb;border-radius:13px;background:#fffdf7}
+.order-card h3{font-size:.94rem;margin:0 0 5px}
+.order-card p{margin:0 0 7px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<header><h1>בתי הממתקים של המכשפות</h1><p id="hint" role="status">טוען את הדגמים…</p>
+<nav id="models" aria-label="בחירת מבנה" hidden>
+  <button data-model="cottage" aria-pressed="false">בית עוגיות</button>
+  <button data-model="bakery" aria-pressed="false">קונדיטוריית תות</button>
+  <button data-model="castle" aria-pressed="false">טירת ממתקים</button>
+  <button data-model="winter" aria-pressed="false">בקתת סוכר מושלגת</button>
+  <button data-model="cupcake" aria-pressed="false">חנות קאפקייקס</button>
+  <button data-model="moon" aria-pressed="false">סהר קקאו מכושף</button>
+  <button data-model="marshmallow" aria-pressed="true">בית מרשמלו</button>
+</nav></header>
+<section id="tray" aria-label="כלי הרכבה" hidden>
+  <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
+  <section id="active-order" hidden aria-label="הזמנה פעילה">
+    <strong id="order-title"></strong>
+    <ul id="order-checks"></ul>
+    <button id="submit-order">הגשת הבית</button>
+  </section>
+  <div id="progress"></div>
+  <div id="tabs" aria-label="סוג חלקים">
+    <button data-tab="build" aria-pressed="true">חלקי המבנה</button>
+    <button data-tab="cookies" aria-pressed="false">עוגיות וקישוטים</button>
+    <button data-tab="icing" aria-pressed="false">שקית זילוף</button>
+  </div>
+  <div id="parts"></div>
+  <div id="actions">
+    <button id="undo" disabled>ביטול פעולה</button>
+    <button id="finish">היצירה שלי</button>
+    <button id="reference" aria-pressed="false">דגם שלם לדוגמה</button>
+    <button id="reset-view" hidden>מרכז התצוגה</button>
+  </div>
+</section>
+<div id="drag-label" hidden aria-hidden="true"></div>
+<dialog id="order-board" aria-labelledby="order-board-title">
+  <form method="dialog"><button autofocus>חזרה למשחק</button></form>
+  <h2 id="order-board-title">לוח הזמנות מהמכשפות</h2>
+  <p id="order-message"></p>
+  <ul id="order-list"></ul>
+</dialog>
+<dialog id="finish-dialog">
+  <p>לאפס את ההרכבה והקישוטים במבנה הזה?</p>
+  <form method="dialog"><button value="cancel" autofocus>ביטול</button> <button value="restart">איפוס המבנה</button></form>
+</dialog>
+<script type="module">
+import {firstOrder,readDelivered,recordDelivery} from './src/order-progress.js';
+
+const params=new URLSearchParams(location.search);
+const shopOrder=params.get('from')==='shop'&&params.get('order')===firstOrder.model;
+if(shopOrder&&readDelivered().has(firstOrder.model)){
+  location.replace('./');
+}else try {
+const T = await import('three');
+const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+
+const scene = new T.Scene();
+scene.background = new T.Color('#25304b');
+const renderer = new T.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,shopOrder?1.25:1.6));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+document.body.append(renderer.domElement);
+const camera = new T.PerspectiveCamera(35,1,.1,80);
+const orbit = new OrbitControls(camera,renderer.domElement);
+orbit.target.set(0,1.95,0);
+orbit.minDistance=5;
+orbit.maxDistance=24;
+orbit.maxPolarAngle=Math.PI*.49;
+orbit.enablePan=false;
+orbit.enableRotate=false;
+orbit.touches.ONE=T.TOUCH.ROTATE;
+orbit.touches.TWO=T.TOUCH.PAN;
+orbit.enableDamping=true;
+
+let house,parts,roofs;
+function component(id,label,prerequisites=[]) {
+  const group = new T.Group();
+  group.name = label;
+  group.visible = false;
+  house.add(group);
+  parts.set(id,{group,label,prerequisites});
+  return group;
+}
+function material(color, roughness=.47) {
+  return new T.MeshStandardMaterial({color,roughness});
+}
+const biscuit = ['#eca24e','#f4b35b','#f5bb68','#da8c3e'].map(color=>material(color));
+const cocoa=material('#693417'), edge=material('#914618');
+const toast=material('#c87530'), vanilla=material('#fff0d7',.28);
+const jam=material('#c32239',.19), jamGlow=material('#f35b67',.26);
+const glass=material('#a7602d',.3);
+function mesh(geometry, mat, x,y,z,parent=house) {
+  const item=new T.Mesh(geometry,mat);
+  item.position.set(x,y,z);
+  item.castShadow=true;
+  item.receiveShadow=true;
+  parent.add(item);
+  return item;
+}
+function box(w,h,d,r,mat,x,y,z,parent) {
+  return mesh(new RoundedBoxGeometry(w,h,d,3,r),mat,x,y,z,parent);
+}
+const ballGeometry = new T.SphereGeometry(1,20,14);
+function oval(mat,x,y,z,sx,sy,sz,parent) {
+  const item=mesh(ballGeometry,mat,x,y,z,parent);
+  item.scale.set(sx,sy,sz);
+  return item;
+}
+function outline(points, radius, mat, parent=house, closed=false) {
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)),closed,'centripetal');
+  return mesh(new T.TubeGeometry(curve,Math.max(20,points.length*3),radius,8,closed),mat,0,0,0,parent);
+}
+function solid(shape,depth,bevel,mat,x,y,z,parent) {
+  return mesh(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:bevel,bevelThickness:bevel,bevelSegments:3,curveSegments:20}),mat,x,y,z,parent);
+}
+function stripedRod(a,b,radius,segments,parent=house) {
+  const start=new T.Vector3(...a), finish=new T.Vector3(...b);
+  const axis=finish.clone().sub(start);
+  const step=axis.length()/segments;
+  for(let i=0;i<segments;i++) {
+    const p=start.clone().addScaledVector(axis,(i+.5)/segments);
+    const rod=mesh(new T.CylinderGeometry(radius,radius,step,20),i%2?vanilla:edge,p.x,p.y,p.z,parent);
+    rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
+  }
+  for(const [point,mat] of [[a,edge],[b,segments%2?edge:vanilla]]) {
+    oval(mat,...point,radius,radius,radius,parent);
+  }
+}
+function arch(w,h) {
+  const shape=new T.Shape();
+  shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(w/2,h-w/2);
+  shape.absarc(0,h-w/2,w/2,0,Math.PI,false);shape.closePath();
+  return shape;
+}
+function roundCookie(radius,mat,x,z,roof) {
+  return oval(mat,x,.17,z,radius,.114,radius,roof);
+}
+function flower(x,z,radius,mat,filled,roof) {
+  const shape=new T.Shape();
+  for(let i=0;i<=96;i++) {
+    const angle=i*Math.PI*2/96;
+    const r=radius*(.91+.09*Math.cos(8*angle));
+    shape[i===0?'moveTo':'lineTo'](r*Math.cos(angle),r*Math.sin(angle));
+  }
+  const cookie=solid(shape,.12,.033,mat,x,.095,z,roof);
+  cookie.rotation.x=-Math.PI/2;
+  if(filled) {
+    oval(jam,x,.244,z,radius*.38,.064,radius*.38,roof);
+    oval(jamGlow,x-radius*.09,.3,z-radius*.11,radius*.10,.009,radius*.058,roof);
+  }
+}
+function buildCottage() {
+  const base = component('base','בסיס');
+  box(3.15,.19,3.29,.08,toast,0,.105,0,base);
+  const wallSpecs = [
+    ['front','קיר קדמי',0,1.57,0],
+    ['back','קיר אחורי',0,-1.57,Math.PI],
+    ['left','קיר שמאלי',-1.51,0,-Math.PI/2],
+    ['right','קיר ימני',1.51,0,Math.PI/2],
+  ];
+  for(const [id,label,x,z,angle] of wallSpecs) {
+    const wall=component(id,label,['base']);
+    wall.position.set(x,0,z);
+    wall.rotation.y=angle;
+    const width=z===0?3.26:3.08;
+    box(width,2.14,.18,.06,toast,0,1.23,-.05,wall);
+    for(let row=0;row<5;row++) {
+      for(let i=0;i<4;i++) {
+        const mat=bakedDetail(biscuit[(row*3+i)%biscuit.length]);
+        box(width/4-.012,.415,.16,.057,mat,(i-1.5)*width/4,.384+row*.436,0,wall);
+      }
+    }
+    if(z!==0) {
+      const gable=new T.Shape();
+      gable.moveTo(-1.53,0);gable.lineTo(1.53,0);gable.lineTo(0,1.49);gable.closePath();
+      solid(gable,.14,.045,biscuit[1],0,2.31,-.08,wall);
+    }
+  }
+  const allWalls=['front','back','left','right'];
+  const pillars=component('pillars','עמודי ופל',allWalls);
+  for(const x of [-1.53,1.53]) for(const z of [-1.58,1.58]) {
+    sugarTwist(x,.18,z,2.04,.105,vanilla,edge,pillars);
+  }
+  const door=component('door','דלת עוגייה',['front']);
+  solid(arch(1.41,1.93),.15,.09,edge,0,.09,1.64,door);
+  solid(arch(1.22,1.79),.05,.045,vanilla,0,.14,1.86,door);
+  solid(arch(1.095,1.66),.04,.035,cocoa,0,.20,1.93,door);
+  oval(biscuit[2],-.35,.83,2.02,.101,.109,.077,door);
+  sugarBeads(Array.from({length:13},(_,i)=>{
+    const angle=i*Math.PI/12;
+    return [.627*Math.cos(angle),1.303+.628*Math.sin(angle),1.899,.029+.005*(i%2)];
+  }),vanilla,door);
+  box(1.49,.11,.43,.048,bakedDetail(biscuit[2]),0,.115,1.89,door);
+
+  for (const z of [-1.69,1.69]) {
+    const facing=Math.sign(z);
+    const windowFrame=component(z<0?'backCircle':'frontCircle',z<0?'חלון עגול אחורי':'חלון עגול קדמי',[z<0?'back':'front']);
+    oval(edge,0,2.75,z,.39,.46,.09,windowFrame);
+    oval(caramelGlass,0,2.75,z+facing*.085,.28,.34,.035,windowFrame);
+    for(let i=0;i<19;i++) {
+      const angle=i*Math.PI*2/19;
+      oval(vanilla,.302*Math.cos(angle),2.75+.364*Math.sin(angle),z+facing*.095,.051,.051,.045,windowFrame);
+    }
+  }
+  for(const side of [-1,1]) {
+    const windowFrame=component(side<0?'leftWindow':'rightWindow',side<0?'חלון שמאלי':'חלון ימני',[side<0?'left':'right']);
+    box(.18,.87,1.28,.09,edge,side*1.6,1.13,0,windowFrame);
+    box(.10,.747,1.14,.067,vanilla,side*1.72,1.13,0,windowFrame);
+    for(const z of [-.265,.265]) box(.05,.61,.46,.05,caramelGlass,side*1.78,1.13,z,windowFrame);
+    box(.075,.063,1.02,.027,edge,side*1.804,1.117,0,windowFrame);
+    box(.22,.086,1.34,.042,bakedDetail(biscuit[2]),side*1.75,.705,0,windowFrame);
+  }
+  const rolls=component('rolls','גלילי ופל',['front']);
+  for(const side of [-1,1]) for(let i=0;i<3;i++) {
+    const x=side*(.95+i*.22), height=[.61,.83,.54][i];
+    const profile=[[.09,0],[.106,.03],[.106,height-.026],[.09,height],[.055,height],[.046,height-.04],[.046,height*.3]];
+    mesh(new T.LatheGeometry(profile.map(p=>new T.Vector2(...p)),20),biscuit[1],x,.16,1.82,rolls);
+    for(const t of [.28,.65]) {
+      const band=mesh(new T.TorusGeometry(.10,.015,8,20),edge,x,.16+height*t,1.82,rolls);
+      band.rotation.x=Math.PI/2;
+    }
+  }
+
+  for(const side of [-1,1]) {
+    const id=side<0?'leftRoof':'rightRoof';
+    const roof=component(id,side<0?'גג שמאלי':'גג ימני',allWalls);
+    roof.position.set(side*.83,3.08,0);
+    roof.rotation.z=-side*Math.atan2(1.55,1.67);
+    const surface=box(2.53,.21,3.78,.10,cocoa,0,0,0,roof);
+    roofs.push({id,roof,surface,width:2.53,depth:3.78});
+  }
+  for(const {id,roof} of roofs) {
+    const side=id==='leftRoof'?-1:1;
+    const trim=component(side<0?'leftTrim':'rightTrim',side<0?'פס ופל שמאלי':'פס ופל ימני',[id]);
+    trim.position.copy(roof.position);
+    trim.rotation.copy(roof.rotation);
+    stripedRod([side*1.18,.06,-1.8],[side*1.18,.06,1.8],.083,17,trim);
+  }
+  const ridgeTrim=component('ridge','וופל לאורך הרכס',['leftRoof','rightRoof']);
+  stripedRod([0,3.90,-1.78],[0,3.90,1.78],.097,15,ridgeTrim);
+  for(const z of [-1.79,1.79]) oval(edge,0,3.93,z,.113,.122,.113,ridgeTrim);
+}
+
+function roofPanel(id,label,requirements,width,depth,mat,x,y,z,rotationX=0) {
+  const roof=component(id,label,requirements);
+  roof.position.set(x,y,z);
+  roof.rotation.x=rotationX;
+  const surface=box(width,.21,depth,.085,mat,0,0,0,roof);
+  roofs.push({id,roof,surface,width,depth});
+  return roof;
+}
+function tiledWall(id,label,x,z,angle,width,height,mat) {
+  const wall=component(id,label,['base']);
+  wall.position.set(x,0,z);
+  wall.rotation.y=angle;
+  box(width,height,.18,.075,mat,0,height/2+.16,-.065,wall);
+  const columns=Math.ceil(width/.7);
+  for(let row=0;row<4;row++) for(let col=0;col<columns;col++) {
+    box(width/columns-.023,height/4-.025,.14,.046,bakedDetail(biscuit[(row+col)%3]),
+      width*((col+.5)/columns-.5),.16+height*(row+.5)/4,0,wall);
+  }
+  return wall;
+}
+function candyWindow(group,x,y,z,width,height) {
+  box(width,height,.22,.085,edge,x,y,z,group);
+  box(width-.12,height-.12,.09,.055,vanilla,x,y,z+.124,group);
+  const pane=(width-.24)/2;
+  for(const side of [-1,1]) {
+    box(pane,height-.25,.056,.035,caramelGlass,x+side*(pane/2+.025),y,z+.15,group);
+  }
+  box(width-.16,.052,.047,.021,edge,x,y+.038,z+.182,group);
+  box(width+.09,.085,.28,.038,bakedDetail(biscuit[1]),x,y-height*.48,z+.126,group);
+}
+function buildBakery() {
+  const berry=material('#d77698'), berryDark=material('#9f485e');
+  const base=component('base','בסיס ביסקוויט');
+  box(4.65,.19,2.65,.085,toast,0,.105,0,base);
+  tiledWall('front','חזית החנות',0,1.23,0,4.44,1.98,toast);
+  tiledWall('back','קיר אחורי',0,-1.23,Math.PI,4.44,1.98,toast);
+  tiledWall('left','קיר שמאלי',-2.18,0,-Math.PI/2,2.48,1.98,toast);
+  tiledWall('right','קיר ימני',2.18,0,Math.PI/2,2.48,1.98,toast);
+  const walls=['front','back','left','right'];
+  const display=component('display','חלונות ראווה',['front']);
+  candyWindow(display,-1.16,1.12,1.30,1.38,1.07);
+  candyWindow(display,1.16,1.12,1.30,1.38,1.07);
+  const door=component('door','דלת ריבה',['front']);
+  solid(arch(.82,1.52),.13,.055,vanilla,0,.20,1.32,door);
+  solid(arch(.65,1.41),.07,.038,berryDark,0,.24,1.48,door);
+  oval(biscuit[2],.19,.82,1.58,.065,.069,.05,door);
+  const roofSupport=component('support','בסיס הגג',walls);
+  const shape=new T.Shape();
+  shape.moveTo(-1.24,0);shape.lineTo(1.24,0);shape.lineTo(0,.63);shape.closePath();
+  solid(shape,4.28,.066,berryDark,2.14,2.12,0,roofSupport).rotation.y=-Math.PI/2;
+  for(const side of [-1,1]) {
+    roofPanel(side>0?'frontRoof':'backRoof',side>0?'גג תות קדמי':'גג תות אחורי',
+      ['support'],4.75,1.60,berry,0,2.49,side*.69,side*.46);
+  }
+  const canopy=component('canopy','סוכך תות־וניל',['display','door']);
+  for(let i=0;i<11;i++) {
+    const x=(i-5)*.422, mat=i%2?vanilla:berry;
+    box(.435,.13,.79,.058,mat,x,1.92,1.60,canopy).rotation.x=.23;
+    oval(mat,x,1.79,1.95,.221,.135,.084,canopy);
+    if(i%2===0) sculptedPiping([[x-.035,1.87,1.990],[x,1.79,2.042],[x+.019,1.67-(i%3)*.028,2.008]],
+      .057,canopy,berry,'drip');
+  }
+  const rearDisplay=component('rearDisplay','חלון עוגיות אחורי',['back']);
+  rearDisplay.rotation.y=Math.PI;
+  rearDisplay.position.z=-1.357;
+  candyWindow(rearDisplay,0,1.13,0,1.02,.80);
+  sugarBeads(Array.from({length:9},(_,i)=>[(i-4)*.107,1.087,.217,.031+(i%2)*.012]),
+    berry,rearDisplay);
+  const sign=component('sign','שלט עוגיית ריבה',['canopy','frontRoof']);
+  const plaque=new T.Group();
+  plaque.position.set(0,2.38,1.48);
+  plaque.rotation.x=Math.PI/2;
+  sign.add(plaque);
+  flower(0,0,.34,biscuit[2],true,plaque);
+  const ridge=component('ridge','וופל על הרכס',['frontRoof','backRoof']);
+  stripedRod([-2.31,2.92,0],[2.31,2.92,0],.084,19,ridge);
+}
+
+function buildCastle() {
+  const frosting=material('#b690ca'), frostingDark=material('#79518e');
+  const cocoaBrick=material('#6e402b',.48), milkChocolate=material('#a2664c',.46);
+  const base=component('base','בסיס עוגיית חמאה');
+  box(5.4,.19,3.4,.09,toast,0,.105,0,base);
+  tiledWall('front','חומה קדמית',0,1.00,0,3.55,1.79,edge);
+  tiledWall('back','חומה אחורית',0,-1.42,Math.PI,3.55,1.79,edge);
+  tiledWall('left','חומה שמאלית',-1.73,-.21,-Math.PI/2,2.45,1.79,edge);
+  tiledWall('right','חומה ימנית',1.73,-.21,Math.PI/2,2.45,1.79,edge);
+  const walls=['front','back','left','right'];
+  const deck=roofPanel('deck','גג החצר',walls,3.64,2.57,frosting,0,2.02,-.21);
+  for(let i=0;i<7;i++) for(const side of [-1,1]) {
+    box(.25,.20,.20,.048,frostingDark,(i-3)*.505,.17,side*1.17,deck);
+  }
+  const gate=component('gate','שער שוקולד',['front']);
+  solid(arch(1.35,1.54),.16,.075,vanilla,0,.19,1.10,gate);
+  solid(arch(1.16,1.44),.09,.055,cocoa,0,.23,1.30,gate);
+  for(const side of [-1,1]) oval(biscuit[2],side*.19,.82,1.44,.075,.081,.052,gate);
+  for(let bar=-2;bar<=2;bar++) {
+    const x=bar*.179;
+    box(.067,1.125-Math.abs(bar)*.070,.065,.027,milkChocolate,x,.83,1.433,gate);
+  }
+  box(1.53,.13,.44,.058,bakedDetail(biscuit[3]),0,.126,1.27,gate);
+  for(const side of [-1,1]) {
+    const id=side<0?'leftTower':'rightTower';
+    const roofId=side<0?'leftTowerRoof':'rightTowerRoof';
+    const x=side*1.97,z=.68;
+    const tower=component(id,side<0?'מגדל שמאלי':'מגדל ימני',['base']);
+    for(let i=0;i<7;i++) {
+      const y=.37+i*.397;
+      const w=i%2?1.22:1.29;
+      box(w,.386,w,.075,i%2?cocoaBrick:milkChocolate,x,y,z,tower);
+      for(const face of [-1,1]) box(w*.58,.251,.052,.025,i%2?milkChocolate:cocoaBrick,
+        x+.050*Math.sin(i*2),y,z+face*w*.496,tower);
+    }
+    candyWindow(tower,x,2.04,1.32,.59,.67);
+    const crown=roofPanel(roofId,side<0?'גג מגדל שמאלי':'גג מגדל ימני',[id],
+      1.57,1.57,frosting,x,3.09,z);
+    for(const a of [-1,1]) for(const b of [-1,1]) {
+      box(.24,.29,.24,.055,frostingDark,a*.64,.19,b*.64,crown);
+    }
+    const lip=side*.08;
+    sculptedPiping([[-.63,.05,.75],[-.42,.078,.778],[-.12,.04,.767],
+      [.20,.094,.775],[.48,.055,.765],[.63,.078,.75]],.068,crown,vanilla);
+    sculptedPiping([[lip,.094,.784],[lip+.02,-.01,.799],[lip+.044,-.17,.775]],
+      .048,crown,vanilla,'drip');
+    const flag=component(side<0?'leftFlag':'rightFlag',side<0?'דגל ריבה שמאלי':'דגל ריבה ימני',[roofId]);
+    stripedRod([x+side*.48,3.15,z-.48],[x+side*.48,3.97,z-.48],.04,6,flag);
+    const pennant=new T.Shape();
+    pennant.moveTo(0,0);pennant.lineTo(.53,.16);pennant.lineTo(0,.31);pennant.closePath();
+    solid(pennant,.055,.025,jam,x+side*.48,3.60,z-.48,flag);
+  }
+}
+
+function buildWinterCottage() {
+  const ginger=material('#6c3a26'), baked=material('#9e5937'), dark=material('#41251c');
+  const roofPurple=material('#756079'), shingle=material('#51434c');
+  const cream=material('#f5e6ea',.42), creamShade=material('#ddc9db',.47);
+  const rose=material('#be6288'), cherry=material('#a73651'), lilac=material('#c892d0');
+  const gold=material('#e7ae45');
+  const amber=new T.MeshStandardMaterial({
+    color:'#ffbe59',emissive:'#ff791c',emissiveIntensity:.66,roughness:.30
+  });
+  const pearl=material('#fff0d7',.29), berry=material('#da6688',.32);
+  const spice=material('#3f241c',.85), toasted=material('#b67143',.76);
+  const mint=material('#a4cbd1',.36);
+
+  function grainTexture() {
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=128;
+    const ctx=tile.getContext('2d');
+    const pixels=ctx.createImageData(128,128);
+    let seed=44917;
+    for(let i=0;i<pixels.data.length;i+=4) {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const noise=seed>>>24;
+      const tone=noise<22?145+noise*2:206+Math.round(noise*.16);
+      pixels.data.set([tone,tone,tone,255],i);
+    }
+    ctx.putImageData(pixels,0,0);
+    const map=new T.CanvasTexture(tile);
+    map.colorSpace=T.SRGBColorSpace;
+    map.wrapS=map.wrapT=T.RepeatWrapping;
+    map.repeat.set(1.25,1.25);
+    return map;
+  }
+  const grain=grainTexture();
+  ginger.map=grain;
+  baked.map=grain;
+  roofPurple.map=grain;
+  shingle.map=grain;
+
+  const stamps=new Map();
+  function stamp(group,mat,x,y,z,sx,sy,sz,angle=0) {
+    if(!stamps.has(group)) stamps.set(group,new Map());
+    const materials=stamps.get(group);
+    if(!materials.has(mat)) materials.set(mat,[]);
+    materials.get(mat).push([x,y,z,sx,sy,sz,angle]);
+  }
+  function finishStamps() {
+    const geometry=new T.SphereGeometry(1,12,8);
+    const transform=new T.Object3D();
+    for(const [group,materials] of stamps) for(const [mat,items] of materials) {
+      const batch=new T.InstancedMesh(geometry,mat,items.length);
+      for(const [i,[x,y,z,sx,sy,sz,angle]] of items.entries()) {
+        transform.position.set(x,y,z);
+        transform.scale.set(sx,sy,sz);
+        transform.rotation.z=angle;
+        transform.updateMatrix();
+        batch.setMatrixAt(i,transform.matrix);
+      }
+      batch.instanceMatrix.needsUpdate=true;
+      batch.receiveShadow=true;
+      group.add(batch);
+    }
+  }
+  const frontZ=1.63, backZ=-1.52, halfWall=1.23;
+  const roofWidth=1.94, roofDepth=3.80;
+  // Keep roof hits, decorations and assembly targets in the same leaning coordinate system.
+  house.matrixAutoUpdate=false;
+  house.matrix.set(
+    1,-.108,0,0,
+    0,1,0,0,
+    0,-.036,1,0,
+    0,0,0,1
+  );
+
+  function height(x,z) {
+    const f=T.MathUtils.clamp(Math.abs(x)/roofWidth,0,1);
+    const end=z/1.90;
+    const ridge=4.39+.43*end+.46*end*end+.08*Math.sin(2.7*end);
+    const side=x<0?-1:1;
+    const lip=2.32+.22*end*end+.08*end+
+      side*(.14+.09*end)+.09*Math.sin(z*2.5+side*.7);
+    return lip+(ridge-lip)*Math.pow(1-f,1.51+side*.24)+
+      .11*Math.sin(z*2.1+side)*Math.sin(f*Math.PI);
+  }
+  function cutout(points) {
+    const shape=new T.Shape();
+    points.forEach(([x,y],i)=>i?shape.lineTo(x,y):shape.moveTo(x,y));
+    shape.closePath();
+    return shape;
+  }
+  function tiltedPiece(parent,x,y,z,tilt,sx=1,sy=1) {
+    const piece=new T.Group();
+    piece.position.set(x,y,z);
+    piece.rotation.z=tilt;
+    piece.scale.set(sx,sy,1);
+    parent.add(piece);
+    return piece;
+  }
+  function litWindow(shape,x,y,z,parent) {
+    solid(shape,.105,.062,lilac,x,y,z,parent);
+    solid(shape,.045,.031,cream,x,y,z+.105,parent).scale.set(.80,.80,1);
+    solid(shape,.035,.022,amber,x,y,z+.165,parent).scale.set(.65,.65,1);
+  }
+  function heart(size) {
+    const shape=new T.Shape();
+    shape.moveTo(0,-.89*size);
+    shape.bezierCurveTo(-1.83*size,.31*size,-.73*size,1.57*size,0,.67*size);
+    shape.bezierCurveTo(.73*size,1.57*size,1.83*size,.31*size,0,-.89*size);
+    shape.closePath();
+    return shape;
+  }
+  function icingLine(points,r,group,mat=cream) {
+    outline(points,r,mat,group);
+    points.forEach(([x,y,z],i)=>{
+      const wobble=.86+.23*Math.sin(i*2.7);
+      stamp(group,i%5===1?creamShade:mat,x,y,z,r*1.13,r*wobble,r*1.14);
+    });
+  }
+
+  const base=component('base','בסיס ורוד');
+  box(2.71,.29,3.38,.12,rose,0,.16,.05,base);
+  box(2.55,.085,3.28,.04,cherry,0,.081,.05,base);
+  const walls=['front','back','left','right'];
+  for(const [id,z,angle,label] of [
+    ['front',frontZ,0,'חזית ג׳ינג׳ר גבוהה'],['back',backZ,Math.PI,'קיר אחורי']
+  ]) {
+    const wall=component(id,label,['base']);
+    wall.position.z=z;
+    wall.rotation.y=angle;
+    const profile=[[-halfWall,.28],[halfWall,.28]];
+    for(let i=0;i<=32;i++) {
+      const x=halfWall*(1-i/16);
+      profile.push([x,height(angle===0?x:-x,z)-.08]);
+    }
+    solid(cutout(profile),.165,.043,ginger,0,0,-.117,wall);
+    for(const side of [-1,1]) {
+      for(let row=0;row<6;row++) {
+        const y=.48+row*.43;
+        box(.28,.38,.12,.048,row%3===0?baked:ginger,side*1.055,y,.07,wall).rotation.z=side*(row%2?.10:-.04);
+      }
+    }
+  }
+  for(const side of [-1,1]) {
+    const wall=component(side<0?'left':'right',side<0?'קיר צד שמאל':'קיר צד ימין',['base']);
+    const profile=[[backZ,.26],[frontZ,.26]];
+    for(let i=0;i<=24;i++) {
+      const z=frontZ+(backZ-frontZ)*i/24;
+      profile.push([z,height(side*halfWall,z)-.095]);
+    }
+    const panel=solid(cutout(profile.map(([z,y])=>[-side*z,y])),.16,.047,side<0?dark:ginger,side*1.10,0,0,wall);
+    panel.rotation.y=side*Math.PI/2;
+    for(let i=0;i<5;i++) {
+      box(.09,2.34,.55,.054,i%2?ginger:dark,side*1.245,1.45,(i-2)*.60,wall).rotation.x=.045*Math.sin(i*2.1+side);
+    }
+  }
+  for(const side of [-1,1]) {
+    const id=side<0?'leftRoof':'rightRoof';
+    const roof=component(id,side<0?'שיפוע גג שמאלי':'שיפוע גג ימני',walls);
+    roof.position.x=side*roofWidth/2;
+    const roofHeight=(x,z)=>height(x+roof.position.x,z);
+    const columns=18,rows=24,positions=[],uvs=[],indices=[];
+    for(let iz=0;iz<=rows;iz++) for(let ix=0;ix<=columns;ix++) {
+      const x=(ix/columns-.5)*roofWidth,z=(iz/rows-.5)*roofDepth;
+      positions.push(x,roofHeight(x,z),z);
+      uvs.push(x,z);
+    }
+    for(let iz=0;iz<rows;iz++) for(let ix=0;ix<columns;ix++) {
+      const a=iz*(columns+1)+ix,b=a+columns+1;
+      indices.push(a,b,a+1,b,b+1,a+1);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const surface=mesh(geometry,roofPurple,0,0,0,roof);
+    const underside=mesh(geometry,new T.MeshStandardMaterial({color:'#4f3747',side:T.BackSide,roughness:.87}),0,-.063,0,roof);
+    underside.receiveShadow=false;
+    roofs.push({id,roof,surface,width:roofWidth,depth:roofDepth,height:roofHeight});
+    if(side<0) {
+      for(let row=0;row<5;row++) for(let col=0;col<5;col++) {
+        const localX=-.50+row*.245,z=-1.24+col*.53+(row%2)*.115;
+        const tile=new T.Group();
+        mountRoofObject(tile,localX,z,.14*Math.sin(row*1.8+col*.88),roofHeight);
+        box(.27,.04,.48,.019,shingle,0,.125,0,tile);
+        roof.add(tile);
+      }
+    }
+    const frosting=component(id+'Cream',side<0?'קצפת עבה משמאל':'קצפת עבה מימין',[id]);
+    for(const z of [-1.87,1.87]) {
+      const line=Array.from({length:14},(_,i)=>{
+        const x=side*i*roofWidth/13;
+        return [x,height(x,z)+.065+.041*Math.sin(i*2.7),z+.036*Math.sin(i*1.4+side)];
+      });
+      icingLine(line,.118,frosting);
+    }
+    const eave=Array.from({length:21},(_,i)=>{
+      const z=(i/20-.5)*3.78,x=side*(roofWidth-.045);
+      return [x,height(x,z)+.026,z];
+    });
+    icingLine(eave,.158,frosting);
+    for(let i=1;i<eave.length;i+=3) {
+      const [x,y,z]=eave[i];
+      stamp(frosting,creamShade,x,y-.12,z,.121,.19+.055*Math.sin(i),.106,side*.15);
+      if(i%2===1) {
+        stamp(frosting,cherry,x-side*.077,y+.14,z,.086,.042,.082);
+        stamp(frosting,berry,x-side*.092,y+.174,z+.023,.040,.014,.033);
+      }
+    }
+    for(let i=0;i<11;i++) {
+      const z=(i-5)*.32+.069*Math.sin(i*2.7+side);
+      const x=side*(1.43+.13*Math.sin(i*2.1));
+      const y=height(x,z);
+      const mat=i%5===0?mint:i%3===0?berry:pearl;
+      stamp(frosting,mat,x,y+.026,z,.043,.040,.039);
+      if(i%3===1) stamp(frosting,pearl,x+side*.063,y-.014,z+.055,.024,.022,.024);
+    }
+  }
+  const ridge=component('ridge','קצפת על הרכס',['leftRoof','rightRoof']);
+  const ridgePoints=Array.from({length:23},(_,i)=>{
+    const z=(i/22-.5)*3.79;
+    return [0,height(0,z)+.032,z];
+  });
+  icingLine(ridgePoints,.13,ridge);
+
+  const entry=component('door','דלת עוגייה ומדרגות',['front']);
+  const door=tiltedPiece(entry,.069,.29,frontZ+.08,-.115,.94,1);
+  const doorOutline=cutout([
+    [-.37,-.025],[.38,.022],[.35,.83],[.29,1.15],[.13,1.37],
+    [-.07,1.44],[-.26,1.30],[-.40,1.04],[-.43,.62]
+  ]);
+  solid(doorOutline,.14,.071,lilac,0,0,0,door);
+  solid(doorOutline,.085,.046,dark,.016,.039,.113,door).scale.set(.80,.91,1);
+  for(let i=-2;i<=2;i++) {
+    const plank=box(.023,.93+.056*Math.cos(i),.026,.011,baked,i*.091,.58,.216,door);
+    plank.rotation.z=.051+i*.013;
+  }
+  oval(gold,.20,.57,.254,.055,.063,.042,door);
+  for(const [i,[w,y,z,mat]] of [[1.12,.14,1.99,dark],[1.04,.24,1.95,rose],[.95,.33,1.91,baked]].entries()) {
+    box(w,.115,.51,.055,mat,.019-i*.027,y,z,entry).rotation.set(0,i*.032-.05,.038-i*.024);
+  }
+  const canopy=component('canopy','גגון קצפת מעל הדלת',['door']);
+  for(const side of [-1,1]) {
+    const y=side<0?1.83:1.75, tilt=side<0?.78:-.53;
+    box(.87,.14,.72,.067,dark,side*.305-.038,y,1.93,canopy).rotation.z=tilt;
+    box(.87,.20,.64,.096,cream,side*.305-.038,y+.08,1.99,canopy).rotation.z=tilt;
+    oval(cream,side*.61-.038,y-.22,2.16,.128,side<0?.192:.153,.125,canopy);
+  }
+  const heartPanel=component('heart','חלון לב מואר',['front']);
+  const heartFrame=tiltedPiece(heartPanel,-.105,2.48,frontZ+.083,.13,.93,1.06);
+  litWindow(heart(.40),0,0,0,heartFrame);
+  box(.042,.34,.04,.017,dark,-.019,-.011,.237,heartFrame).rotation.z=-.066;
+  box(.39,.047,.04,.018,dark,0,.069,.237,heartFrame).rotation.z=.066;
+  const windows=component('windows','חלונות מוארים',['front','left','right']);
+  for(const side of [-1,1]) {
+    const left=side<0;
+    const small=tiltedPiece(windows,left?-.886:.895,left?.99:1.14,frontZ+.086,
+      left?.21:-.135,left?.88:1,left?1.07:.87);
+    oval(lilac,0,0,0,.202,.242,.074,small);
+    oval(cream,-.008,.005,.052,.166,.209,.060,small);
+    oval(amber,.007,-.013,.086,.118,.154,.054,small);
+    box(.032,.22,.039,.01,dark,-.012,-.001,.137,small).rotation.z=.09;
+    box(.188,.034,.039,.01,dark,0,.024,.138,small).rotation.z=-.04;
+    const sideWindow=tiltedPiece(windows,side*1.249,left?1.19:1.29,left?.62:.38,left?-.20:.12);
+    sideWindow.rotation.y=side*Math.PI/2;
+    const opening=cutout([[-.32,-.30],[.26,-.37],[.36,.29],[-.24,.37]]);
+    solid(opening,.105,.050,lilac,0,0,.026,sideWindow);
+    solid(opening,.059,.034,dark,.025,-.014,.127,sideWindow).scale.set(.79,.76,1);
+    for(const [x,y,sx,sy] of [[-.10,.134,.061,.086],[.135,.116,.057,.073],[-.11,-.124,.059,.071],[.106,-.158,.072,.082]]) {
+      oval(amber,x,y,.184,sx,sy,.032,sideWindow).rotation.z=.09+x;
+    }
+  }
+  const curls=component('piping','עיטורי סוכר לילכיים',['heart','door']);
+  for(const side of [-1,1]) {
+    for(const [x,y,r] of [[.61,2.40,.17],[.78,1.91,.21],[.23,3.00,.10]]) {
+      const points=Array.from({length:25},(_,i)=>{
+        const t=i/24,a=t*2.15*Math.PI;
+        return [side*(x+t*r*Math.cos(a)),y+t*r*Math.sin(a),1.768];
+      });
+      outline(points,.022,lilac,curls);
+    }
+  }
+  const piping=[];
+  for(let i=0;i<=70;i++) {
+    const a=i/70;
+    piping.push([(a-.5)*2.32,.32+.18*Math.abs(Math.sin(a*11*Math.PI)),1.755]);
+  }
+  outline(piping,.025,lilac,curls);
+  // Sugar pearls and stamped cookie motifs follow the crooked front gable.
+  for(const side of [-1,1]) {
+    for(let i=0;i<12;i++) {
+      const y=.48+i*.174;
+      stamp(curls,i%3===0?berry:pearl,side*(1.085+.033*Math.sin(i*1.8+side)),
+        y,1.799,.025+(i%2)*.008,.026,.019);
+    }
+    for(const [mx,my,tilt] of [[.77,.57,.24],[.64,2.83,-.21],[.35,3.37,.38]]) {
+      const x=side*mx;
+      for(let i=0;i<5;i++) {
+        const angle=i*2*Math.PI/5+tilt;
+        stamp(curls,i%2?lilac:berry,x+Math.cos(angle)*.063,my+Math.sin(angle)*.064,
+          1.752,.039,.041,.020,angle);
+      }
+      stamp(curls,pearl,x,my,1.765,.027,.028,.018);
+    }
+    for(let i=0;i<7;i++) {
+      const z=-1.32+i*.41;
+      const y=.39+.044*Math.sin(i*1.7+side);
+      stamp(curls,berry,side*1.328,y,z,.029,.069,.077);
+      stamp(curls,pearl,side*1.350,y+.009,z-.019,.018,.028,.029);
+    }
+    for(let i=0;i<9;i++) {
+      const z=.68+(i%3)*.13;
+      const y=.65+Math.floor(i/3)*.10;
+      stamp(curls,i%2?spice:toasted,side*1.299,y+.021*Math.sin(i*2.2),
+        z,.015,.024+(i%3)*.006,.032);
+    }
+  }
+  for(let i=0;i<18;i++) {
+    const t=i/17;
+    const x=.066+Math.cos(t*Math.PI)*.413;
+    const y=.35+Math.sin(t*Math.PI)*.155;
+    stamp(curls,i%3===0?berry:pearl,x,y,2.183,.033,.025,.021);
+  }
+  for(let i=0;i<4;i++) {
+    const x=-.24+i*.16;
+    stamp(heartFrame,pearl,x,-.275+.037*Math.abs(i-1.5),.189,.027,.030,.021);
+  }
+
+
+  const dormer=component('dormer','חלון עליית גג מחודד',['leftRoof']);
+  const turret=new T.Group();
+  turret.position.set(-1.055,2.75,.08);
+  turret.rotation.set(.039,-Math.PI/2,-.158);
+  dormer.add(turret);
+  solid(cutout([[-.46,-.025],[.42,.03],[.28,1.16],[-.09,1.86],[-.33,1.19]]),.68,.063,dark,0,0,-.47,turret);
+  const slit=cutout([[-.22,.025],[.20,0],[.09,.97],[-.071,1.39],[-.143,.95]]);
+  solid(slit,.06,.032,baked,0,.11,.256,turret);
+  solid(slit,.025,.018,amber,0,.165,.329,turret).scale.set(.69,.87,1);
+  box(.052,1.15,.044,.02,dark,-.019,.75,.377,turret).rotation.z=.074;
+  box(.346,.057,.043,.019,dark,0,.56,.379,turret).rotation.z=-.13;
+  oval(gold,0,.10,.345,.225,.085,.081,turret);
+  for(const side of [-1,1]) {
+    for(let i=0;i<6;i++) {
+      const y=.20+i*.159;
+      stamp(turret,i%3===0?gold:creamShade,side*(.31-i*.024),y,.325,.027,.031,.023);
+    }
+    const peak=box(1.11,.146,.94,.066,roofPurple,side*.193-.04,side<0?1.39:1.49,-.085,turret);
+    peak.rotation.z=side<0?1.22:-1.00;
+    icingLine([[0,1.98,.41],[side*.10,1.72,.42],[side*.22,1.45,.42],[side*.38,1.06,.42]],.084,turret);
+  }
+
+  const canes=component('canes','מקלות סוכרייה מעוקלים',['ridge','dormer']);
+  for(const [x,y,z,tilt,turn,scale] of [
+    [0,5.14,1.53,-.20,.05,1.06],[0,4.35,-1.72,-.19,.68,.81],
+    [-1.16,4.54,.11,.52,-.20,.94],[1.31,2.89,1.26,.43,-.78,.68]
+  ]) {
+    const cane=new T.Group();
+    cane.position.set(x,y,z);
+    cane.rotation.set(0,turn,tilt);
+    cane.scale.setScalar(scale);
+    canes.add(cane);
+    const curve=new T.CatmullRomCurve3([
+      new T.Vector3(0,-.19,0),new T.Vector3(0,.12,0),new T.Vector3(.04,.37,0),
+      new T.Vector3(.18,.51,0),new T.Vector3(.36,.45,0),new T.Vector3(.43,.26,0)
+    ]);
+    const points=curve.getSpacedPoints(42);
+    for(let i=0;i<7;i++) {
+      outline(points.slice(i*6,i*6+7).map(p=>p.toArray()),.105,i%2?creamShade:cherry,cane);
+    }
+    const tip=points.at(-1);
+    oval(cherry,tip.x,tip.y,0,.104,.104,.104,cane);
+  }
+  const charm=component('charm','בייגלה זהוב על הגג',['ridge','front']);
+  const knot=[
+    [0,4.43,1.97],[-.36,4.68,1.97],[-.27,4.94,1.97],[-.08,4.87,1.97],
+    [0,4.56,1.97],[.11,4.88,1.97],[.30,4.93,1.97],[.37,4.67,1.97]
+  ];
+  outline(knot,.057,gold,charm,true);
+  for(let i=1;i<knot.length;i+=2) stamp(charm,cream,...knot[i],.024,.022,.030);
+  const backWindow=component('backWindow','חלון קרמל ועיטור אחורי',['back']);
+  backWindow.position.set(.13,1.29,backZ-.06);
+  backWindow.rotation.y=Math.PI;
+  litWindow(heart(.29),0,0,0,backWindow);
+  box(.036,.26,.042,.013,ginger,0,.005,.217,backWindow).rotation.z=-.10;
+  box(.45,.073,.18,.032,bakedDetail(baked),0,-.315,.106,backWindow);
+  sculptedPiping([[-.24,-.24,.179],[-.13,-.216,.204],[.01,-.256,.203],
+    [.135,-.230,.203],[.23,-.244,.187]],.039,backWindow,cream);
+  finishStamps();
+}
+
+function buildCupcakeShop() {
+  const wafer=material('#dda361'), biscuitGold=material('#b77640');
+  const cookie=material('#efc082'), crumb=material('#d69a57');
+  const frosting=material('#eeb0ba',.38), frostingShadow=material('#d7839a',.38);
+  const vanillaCream=material('#ffe5c5',.36), blush=material('#ec929f',.36);
+  const mint=material('#88b6a3',.38), berry=material('#a83451',.31);
+  const cherryRed=material('#be3757',.26), cherryGloss=material('#f17788',.25);
+  const stemMat=material('#754634',.55), gold=material('#c8874e');
+  const glow=new T.MeshStandardMaterial({
+    color:'#ffdc97',emissive:'#e58835',emissiveIntensity:.23,roughness:.32
+  });
+  const base=component('base','בסיס ביסקוויט');
+  box(2.56,.20,2.43,.098,biscuitGold,0,.112,0,base);
+  box(2.51,.067,2.40,.029,vanillaCream,0,.198,0,base);
+  const walls=['front','back','left','right'];
+  for(const [id,label,x,z,angle,width] of [
+    ['front','חזית עוגייה',0,1.01,0,2.30],
+    ['back','קיר אחורי',0,-1.01,Math.PI,2.30],
+    ['left','דופן שמאלית',-1.08,0,-Math.PI/2,2.08],
+    ['right','דופן ימנית',1.08,0,Math.PI/2,2.08]
+  ]) {
+    const panel=component(id,label,['base']);
+    panel.position.set(x,0,z);
+    panel.rotation.y=angle;
+    box(width,2.91,.235,.105,bakedDetail(id==='front'?cookie:wafer),0,1.65,0,panel);
+    for(let i=0;i<7;i++) {
+      const y=.46+i*.388;
+      const edgeX=(i%2?1:-1)*(width*.5-.17);
+      oval(i%3===0?biscuitGold:crumb,edgeX,y,.126,.047,.017,.015,panel);
+    }
+  }
+
+  const columns=component('columns','עמודי ופל מסוכרים',walls);
+  for(const x of [-1.11,1.11]) for(const z of [-1.06,1.06]) {
+    const roll=mesh(new T.CylinderGeometry(.145,.149,2.81,20),wafer,x,1.61,z,columns);
+    roll.rotation.z=x*.011;
+    const swirl=Array.from({length:69},(_,i)=>{
+      const t=i/68,a=t*10*Math.PI;
+      return [x+.144*Math.cos(a),.24+2.71*t,z+.144*Math.sin(a)];
+    });
+    outline(swirl,.037,vanillaCream,columns);
+    oval(biscuitGold,x,.28,z,.151,.068,.154,columns);
+  }
+
+  const door=component('door','דלת לב',['front']);
+  solid(arch(.89,1.22),.096,.062,biscuitGold,0,.235,1.145,door);
+  solid(arch(.71,1.11),.055,.048,vanillaCream,0,.254,1.245,door);
+  for(const x of [-.209,-.105,.10,.20]) box(.017,.69,.022,.007,wafer,x,.66,1.326,door);
+  const heart=new T.Shape();
+  heart.moveTo(0,-.126);
+  heart.bezierCurveTo(-.25,.037,-.103,.18,0,.072);
+  heart.bezierCurveTo(.107,.18,.25,.037,0,-.126);
+  heart.closePath();
+  solid(heart,.017,.013,berry,0,1.00,1.321,door);
+  oval(gold,.218,.66,1.345,.049,.048,.046,door);
+  box(1.03,.107,.43,.046,wafer,0,.228,1.275,door);
+
+  const window=component('window','חלון קשתי',['front']);
+  solid(arch(.91,.785),.087,.051,biscuitGold,0,2.04,1.142,window);
+  solid(arch(.74,.663),.047,.027,glow,0,2.102,1.228,window);
+  box(.073,.664,.05,.021,vanillaCream,0,2.427,1.292,window);
+  box(.738,.063,.046,.021,vanillaCream,0,2.364,1.297,window);
+  box(1.02,.124,.235,.052,vanillaCream,0,2.052,1.243,window);
+
+  const awning=component('awning','סוכך פסים',['door','window']);
+  const awningColors=[mint,vanillaCream,blush,vanillaCream,mint];
+  for(const [i,mat] of awningColors.entries()) {
+    const x=(i-2)*.237;
+    box(.245,.13,.635,.055,mat,x,1.689,1.355,awning).rotation.x=.41;
+    oval(mat,x,1.51,1.636,.121,.108,.074,awning);
+  }
+  for(const x of [-.50,.50]) oval(biscuitGold,x,1.49,1.28,.065,.074,.05,awning);
+
+  const radius=1.66, elevation=3.07;
+  const height=(x,z)=>{
+    const ratio=Math.hypot(x,z)/radius;
+    return .986*Math.pow(Math.max(0,1-ratio*ratio),.71);
+  };
+  const roof=component('roof','כיפת קרם תות',walls);
+  roof.position.y=elevation;
+  const positions=[0,height(0,0),0],indices=[];
+  const rings=18, slices=52;
+  for(let ring=1;ring<=rings;ring++) for(let i=0;i<slices;i++) {
+    const a=i*2*Math.PI/slices,r=radius*ring/rings;
+    const x=r*Math.cos(a),z=r*Math.sin(a);
+    positions.push(x,height(x,z),z);
+  }
+  for(let i=0;i<slices;i++) {
+    const next=(i+1)%slices;
+    indices.push(0,1+next,1+i);
+    for(let ring=1;ring<rings;ring++) {
+      const a=1+(ring-1)*slices+i,b=1+(ring-1)*slices+next;
+      const c=a+slices,d=b+slices;
+      indices.push(a,b,c,b,d,c);
+    }
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const surface=mesh(geometry,frosting,0,0,0,roof);
+  roofs.push({id:'roof',roof,surface,width:radius*2,depth:radius*2,height,radius});
+
+  const drops=component('drops','שולי קרם מטפטפים',['roof']);
+  const edgeLine=Array.from({length:52},(_,i)=>{
+    const a=i*2*Math.PI/52;
+    return [radius*.953*Math.cos(a),elevation-.033+.045*Math.sin(a*5),radius*.953*Math.sin(a)];
+  });
+  outline(edgeLine,.118,frosting,drops,true);
+  for(let i=0;i<12;i++) {
+    const a=i*2*Math.PI/12+.06;
+    const length=[.33,.43,.26,.30,.38,.22][i%6];
+    const drop=oval(frosting,radius*.913*Math.cos(a),elevation-.119,radius*.913*Math.sin(a),
+      .190,length,.174,drops);
+    drop.rotation.z=.16*Math.cos(a);
+    drop.rotation.x=-.18*Math.sin(a);
+    oval(frostingShadow,radius*.935*Math.cos(a),elevation-.19-length*.53,radius*.935*Math.sin(a),
+      .121,.122,.108,drops);
+  }
+  for(const [index,a] of [.18,1.19,2.31,3.49,4.59,5.57].entries()) {
+    const x=Math.cos(a),z=Math.sin(a),long=.22+.12*(index%3);
+    sculptedPiping([[x*1.52,elevation+.075,z*1.52],[x*1.622,elevation-.029,z*1.622],
+      [x*1.626,elevation-long*.65,z*1.626],[x*1.595,elevation-long,z*1.595]],
+      .058+(index%2)*.013,drops,frosting,'drip');
+  }
+  const sprinkles=component('sprinkles','סוכריות קונפטי',['roof']);
+  const sprinkleShape=new T.SphereGeometry(1,10,7);
+  for(const [index,mat] of [vanillaCream,mint,berry].entries()) {
+    const batch=new T.InstancedMesh(sprinkleShape,mat,7);
+    const piece=new T.Object3D();
+    for(let i=0;i<7;i++) {
+      const phase=(i*3+index)*2.39996,r=.54+.94*((i*7+index*3)%19)/19;
+      const x=r*Math.cos(phase),z=r*Math.sin(phase);
+      mountRoofObject(piece,x,z,phase*.84,height);
+      piece.position.y+=elevation+.121;
+      piece.scale.set(.075,.026,.031);
+      piece.updateMatrix();
+      batch.setMatrixAt(i,piece.matrix);
+    }
+    batch.instanceMatrix.needsUpdate=true;
+    sprinkles.add(batch);
+  }
+
+  const cherry=component('cherry','דובדבן עם גבעול',['roof']);
+  const cherryY=elevation+height(0,0)+.15;
+  oval(cherryRed,-.06,cherryY,0,.245,.222,.237,cherry);
+  oval(cherryRed,.105,cherryY+.025,0,.189,.189,.215,cherry);
+  oval(cherryGloss,-.13,cherryY+.078,.166,.087,.033,.023,cherry).rotation.z=.42;
+  outline([[.016,cherryY+.17,0],[.039,cherryY+.33,-.01],[.176,cherryY+.52,-.012],
+    [.324,cherryY+.53,-.026],[.395,cherryY+.44,-.02]],.026,stemMat,cherry);
+
+  const backWindow=component('backWindow','חלון קרמל אחורי',['back']);
+  backWindow.rotation.y=Math.PI;
+  backWindow.position.z=-1.148;
+  candyWindow(backWindow,0,1.58,0,.76,.81);
+  sculptedPiping([[-.39,2.02,.142],[-.26,2.08,.164],[0,2.13,.159],
+    [.20,2.096,.144],[.38,2.02,.142]],.044,backWindow,vanillaCream);
+  const sign=component('sign','שלט קאפקייק תלוי',['right','columns']);
+  const signX=1.76,signY=1.80,signZ=1.13;
+  outline([[1.16,2.35,1.07],[1.51,2.35,1.07],[1.91,2.35,1.07],
+    [2.034,2.404,1.07],[2.015,2.493,1.07],[1.917,2.483,1.07]],.045,biscuitGold,sign);
+  outline([[signX,2.36,1.08],[signX,2.17,1.10]],.029,biscuitGold,sign);
+  oval(biscuitGold,signX,signY,signZ,.37,.375,.085,sign);
+  oval(vanillaCream,signX,signY,signZ+.063,.317,.323,.047,sign);
+  const icon=new T.Shape();
+  icon.moveTo(-.124,-.023);icon.lineTo(.124,-.023);icon.lineTo(.086,-.166);
+  icon.lineTo(-.086,-.166);icon.closePath();
+  solid(icon,.038,.012,mint,signX,signY,signZ+.122,sign);
+  for(let i=-1;i<=1;i++) box(.013,.103,.021,.005,vanillaCream,signX+i*.045,signY-.094,signZ+.164,sign);
+  oval(blush,signX,signY+.012,signZ+.16,.145,.061,.040,sign);
+  oval(frosting,signX-.014,signY+.070,signZ+.16,.103,.068,.036,sign);
+  oval(cherryRed,signX+.014,signY+.141,signZ+.168,.036,.037,.029,sign);
+
+  const sweets=component('sweets','ממתקים ליד הכניסה',['base']);
+  oval(wafer,-1.26,.30,1.23,.118,.111,.095,sweets);
+  outline([[-1.53,.15,1.32],[-1.52,.37,1.31],[-1.57,.68,1.37]],.029,biscuitGold,sweets);
+  for(const [x,y,z,mat] of [[-1.58,.74,1.38,mint],[-1.29,.24,1.49,blush],[1.34,.21,1.49,blush],[1.55,.31,1.31,mint]]) {
+    oval(mat,x,y,z,.137,.149,.097,sweets).rotation.z=(x>0?.26:-.29);
+    oval(vanillaCream,x-.030,y+.038,z+.081,.043,.030,.018,sweets);
+  }
+}
+
+function buildMoonHouse() {
+  const midnight=material('#362028'), plum=material('#542832'), edgeMoon=material('#815345');
+  const blueberry=material('#805493',.39), lavender=material('#b982be',.31);
+  const ganache=material('#2c1921',.44), caramel=material('#b77449',.39);
+  const sugarRose=material('#e69aa6',.32), violetSugar=material('#a392d3',.36);
+  const vanillaSugar=material('#ffe0b0',.32);
+  const trim=material('#9d7cad'), gold=material('#ba885e',.40), honey=material('#e6b675',.37);
+  const cloud=material('#764376',.55), cloudLight=material('#a568a1',.42);
+  const lit=new T.MeshStandardMaterial({
+    color:'#f9c47c',emissive:'#e8974b',emissiveIntensity:.58,roughness:.38
+  });
+  function crescent() {
+    const shape=new T.Shape();
+    shape.moveTo(1.16,4.34);
+    shape.bezierCurveTo(-.13,4.90,-1.83,4.19,-2.03,2.75);
+    shape.bezierCurveTo(-2.37,1.31,-1.50,.26,-.46,.23);
+    shape.bezierCurveTo(.93,.14,1.91,.78,2.16,2.05);
+    shape.bezierCurveTo(1.65,1.50,.85,1.46,.25,1.97);
+    shape.bezierCurveTo(-.61,2.69,-.35,3.88,1.16,4.34);
+    shape.closePath();
+    return shape;
+  }
+  function star(radius,points=5) {
+    const shape=new T.Shape();
+    for(let i=0;i<points*2;i++) {
+      const angle=Math.PI/2+i*Math.PI/points;
+      const r=radius*(i%2===0?1:.43);
+      shape[i===0?'moveTo':'lineTo'](Math.cos(angle)*r,Math.sin(angle)*r);
+    }
+    shape.closePath();
+    return shape;
+  }
+
+  const base=component('base','בסיס עוגיית קקאו');
+  oval(ganache,0,.117,.055,2.24,.13,1.05,base);
+  oval(blueberry,0,.176,.055,2.14,.058,1.01,base);
+  for(const [x,z,s] of [[.05,1.31,.34],[.34,1.61,.23],[.10,1.86,.17]]) {
+    oval(caramel,x,.051,z,s,.041,s*.57,base);
+    oval(ganache,x,.061,z,s*.76,.043,s*.45,base);
+  }
+  const body=component('body','שכבות עוגיית קקאו',['base']);
+  solid(crescent(),.23,.068,midnight,0,0,-.516,body);
+  solid(crescent(),.48,.055,blueberry,0,0,-.276,body);
+  solid(crescent(),.27,.059,ganache,0,0,.202,body);
+  const crescentEdge=crescent().getSpacedPoints(96).slice(0,-1);
+  for(const [z,mat,r] of [[-.30,lavender,.047],[.17,lavender,.055],[.235,blueberry,.044]]) {
+    outline(crescentEdge.map(p=>[p.x,p.y,z]),r,mat,body,true);
+  }
+  const face=component('face','חזית עוגיית סהר',['body']);
+  solid(crescent(),.095,.052,bakedDetail(plum),0,0,.46,face);
+  outline([[1.03,4.36,.577],[.49,4.41,.577],[-.16,4.33,.577],[-.83,4.06,.577],
+    [-1.37,3.56,.577],[-1.72,2.92,.577],[-1.86,2.30,.577],[-1.75,1.55,.577],[-1.34,.90,.577]],.037,caramel,face);
+
+  const door=component('door','דלת ליקריץ',['face']);
+  solid(arch(1.14,1.32),.10,.076,trim,-.026,.233,.565,door);
+  solid(arch(.95,1.205),.075,.042,gold,-.026,.243,.698,door);
+  solid(arch(.80,1.12),.065,.036,ganache,-.026,.26,.787,door);
+  for(const x of [-.27,-.145,-.028,.095,.209]) {
+    const points=Array.from({length:17},(_,i)=>{
+      const t=i/16;
+      return [x+.017*Math.sin(t*5*Math.PI+x*7),.32+t*(.78-Math.abs(x)*.25),.873];
+    });
+    outline(points,.020,x<0?edgeMoon:caramel,door);
+  }
+  oval(honey,.217,.755,.889,.057,.051,.033,door);
+  box(1.17,.11,.48,.054,cloud,-.025,.24,.744,door);
+
+  const window=component('window','חלון קרמל מואר',['face']);
+  oval(blueberry,-1.16,2.64,.568,.448,.454,.084,window);
+  oval(gold,-1.16,2.64,.641,.362,.369,.064,window);
+  oval(lit,-1.16,2.64,.695,.294,.306,.044,window);
+  box(.056,.58,.047,.020,plum,-1.16,2.64,.749,window);
+  box(.573,.056,.046,.020,plum,-1.16,2.64,.750,window);
+  box(.77,.094,.220,.043,trim,-1.16,2.267,.65,window);
+
+  const pendant=component('pendant','כוכב סוכר תלוי',['face']);
+  const starX=1.112,starY=3.47;
+  outline([[1.09,4.38,.46],[1.105,4.20,.49],[starX,3.80,.51]],.024,gold,pendant);
+  solid(star(.365),.093,.038,gold,starX,starY,.459,pendant);
+  solid(star(.280),.044,.025,lit,starX,starY,.561,pendant);
+  oval(honey,1.09,4.38,.49,.057,.057,.057,pendant);
+
+  const details=component('details','פניני סוכר ושוקולד',['face']);
+  for(const [x,y,r,angle] of [[-.88,3.48,.166,.13],[-1.47,3.23,.100,-.17],[-.88,1.47,.174,.14],[1.18,1.04,.138,.28]]) {
+    solid(star(r),.034,.016,gold,x,y,.558,details).rotation.z=angle;
+    solid(star(r*.66),.020,.009,honey,x,y,.601,details).rotation.z=angle;
+  }
+  for(const [x,y,s] of [[-.57,3.96,.12],[-1.26,3.78,.074],[-1.68,1.91,.094],[-.74,1.99,.067],[.76,.74,.108],[1.50,1.24,.059],[.32,4.29,.057]]) {
+    oval(edgeMoon,x,y,.553,s,s*.57,.024,details).rotation.z=.40;
+    oval(midnight,x-.017,y+.015,.571,s*.67,s*.35,.018,details).rotation.z=.40;
+  }
+
+  const icing=component('icing','זילוף אוכמניות סביב הסהר',['face']);
+  const frontEdge=crescentEdge.filter((point,index)=>index%2===0)
+    .map(point=>[point.x*.961,2.28+(point.y-2.28)*.96,.577]);
+  outline(frontEdge,.045,blueberry,icing,true);
+  const pearlGeometry=new T.SphereGeometry(1,10,7);
+  const pearlPositions=[[],[],[]];
+  for(let i=0;i<frontEdge.length;i++) {
+    if(i%5===1) continue;
+    const [x,y,z]=frontEdge[i];
+    const size=i%3===0?.050:.034;
+    pearlPositions[i%3].push([x,y,z+.03,size,size*.88,size*.67]);
+  }
+  for(const [x,y] of [[-.79,3.93],[-.39,4.01],[-1.32,3.40],[-1.62,2.30],
+    [-.87,2.13],[-1.25,1.15],[.70,.96],[1.40,1.50],[-.63,.62]]) {
+    pearlPositions[1].push([x,y,.598,.035,.025,.025]);
+    pearlPositions[2].push([x+.07,y+.043,.600,.019,.018,.017]);
+  }
+  const bead=new T.Object3D();
+  for(const [i,mat] of [lavender,sugarRose,vanillaSugar].entries()) {
+    const items=pearlPositions[i];
+    const batch=new T.InstancedMesh(pearlGeometry,mat,items.length);
+    for(const [index,[x,y,z,sx,sy,sz]] of items.entries()) {
+      bead.position.set(x,y,z);
+      bead.scale.set(sx,sy,sz);
+      bead.updateMatrix();
+      batch.setMatrixAt(index,bead.matrix);
+    }
+    batch.instanceMatrix.needsUpdate=true;
+    icing.add(batch);
+  }
+
+  const rearIcing=component('rearIcing','כוכבי סוכר בגב הסהר',['body']);
+  const backTrace=frontEdge.map(([x,y])=>[x,y,-.546]);
+  outline(backTrace,.049,blueberry,rearIcing,true);
+  sugarBeads(backTrace.filter((point,index)=>index%3===0)
+    .map(([x,y,z],index)=>[x,y,z-.037,.029+(index%3)*.006]),lavender,rearIcing);
+  for(const [x,y,r] of [[-1.27,2.78,.23],[-.87,3.50,.13],[.91,1.03,.21]]) {
+    solid(star(r),.052,.024,vanillaSugar,x,y,-.595,rearIcing).rotation.z=.25*x;
+  }
+  const shelf=roofPanel('ledge','מדף לקישוטים',['body'],1.28,.90,blueberry,.91,1.75,0);
+  shelf.rotation.z=.055;
+  for(const x of [-.45,.44]) oval(gold,x,.075,.386,.047,.030,.047,shelf);
+
+  const clouds=component('clouds','מרנג אוכמניות וסוכריות',['base']);
+  for(const [x,y,z,s] of [
+    [-1.31,.28,.79,.37],[-1.62,.32,.74,.34],[-1.44,.51,.70,.36],[-1.04,.23,.88,.32],
+    [1.52,.26,.76,.33],[1.80,.30,.69,.32],[1.59,.41,.70,.31],[1.26,.21,.89,.24],
+    [-1.56,.24,-.68,.32],[1.34,.21,-.65,.26]
+  ]) {
+    oval(cloud,x,y,z,s,s*.67,s*.68,clouds);
+    oval(cloudLight,x-.052,y+.071,z+.03,s*.77,s*.57,s*.59,clouds);
+    if(z>0) oval(violetSugar,x-.082,y+s*.36,z+s*.42,s*.17,s*.067,s*.13,clouds).rotation.z=.25;
+  }
+  for(const [x,z,scale] of [[-1.50,.91,.91],[1.58,.84,.83]]) {
+    const points=Array.from({length:30},(_,i)=>{
+      const t=i/29,a=t*Math.PI*4.5,r=.21*Math.pow(1-t,.81)*scale;
+      return [x+r*Math.cos(a),.34+t*.37*scale,z+r*Math.sin(a)];
+    });
+    sculptedPiping(points,.072*scale,clouds,cloudLight);
+  }
+  const hat=new T.Group();
+  hat.position.set(.73,.23,1.02);
+  hat.rotation.z=-.15;
+  clouds.add(hat);
+  oval(ganache,0,.055,0,.268,.060,.206,hat);
+  const chocolateHat=new T.Shape();
+  chocolateHat.moveTo(-.162,0);
+  chocolateHat.quadraticCurveTo(-.071,.19,-.037,.33);
+  chocolateHat.quadraticCurveTo(.018,.49,.182,.43);
+  chocolateHat.quadraticCurveTo(.070,.36,.136,.18);
+  chocolateHat.lineTo(.181,0);
+  chocolateHat.closePath();
+  solid(chocolateHat,.105,.024,ganache,0,.076,-.052,hat);
+  box(.303,.067,.137,.025,blueberry,0,.14,0,hat);
+  solid(star(.052),.023,.01,vanillaSugar,.035,.153,.083,hat);
+  for(const [x,y,z,angle] of [[-1.91,.48,.73,-.31],[1.85,.48,.64,.25]]) {
+    const lollipop=new T.Group();
+    lollipop.position.set(x,y,z);
+    lollipop.rotation.z=angle;
+    clouds.add(lollipop);
+    box(.059,.69,.059,.025,vanillaSugar,0,.20,0,lollipop);
+    oval(blueberry,0,.66,0,.224,.224,.083,lollipop);
+    oval(sugarRose,0,.66,.046,.188,.188,.056,lollipop);
+    const swirl=Array.from({length:31},(_,i)=>{
+      const a=i/30*3.65*Math.PI,r=.015+i/30*.141;
+      return [Math.cos(a)*r,.66+Math.sin(a)*r,.10-.028*i/30];
+    });
+    outline(swirl,.014,vanillaSugar,lollipop);
+  }
+}
+
+function bakedCookieMaps() {
+  const size=128;
+  const color=document.createElement('canvas'), relief=document.createElement('canvas');
+  color.width=color.height=relief.width=relief.height=size;
+  const pigment=color.getContext('2d'), depth=relief.getContext('2d');
+  const rgb=pigment.createImageData(size,size), bump=depth.createImageData(size,size);
+  const holes=[[-.47,-.36,.079],[.35,-.44,.073],[-.16,.12,.065],[.50,.21,.078],[-.40,.49,.062],[.19,.54,.055]];
+  let seed=11219;
+  for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+    const u=(x+.5)/64-1,v=(y+.5)/64-1;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const grain=((seed>>>23)&255)/255;
+    const border=Math.pow(Math.max(Math.abs(u),Math.abs(v)),5);
+    let indentation=0,lip=0;
+    for(const [hx,hy,r] of holes) {
+      const d=Math.hypot(u-hx,(v-hy)*1.16)/r;
+      indentation=Math.max(indentation,Math.exp(-d*d*3.3));
+      lip=Math.max(lip,Math.exp(-Math.pow((d-.87)*5,2)));
+    }
+    const tone=249-46*border-77*indentation+5*lip+(grain-.5)*15;
+    const altitude=161-29*border-95*indentation+13*lip+(grain-.5)*12;
+    const i=(y*size+x)*4;
+    rgb.data.set([tone,tone-6*border,tone-13*border,255],i);
+    bump.data.set([altitude,altitude,altitude,255],i);
+  }
+  pigment.putImageData(rgb,0,0);
+  depth.putImageData(bump,0,0);
+  const map=new T.CanvasTexture(color);
+  map.colorSpace=T.SRGBColorSpace;
+  return {map,bumpMap:new T.CanvasTexture(relief),bumpScale:.048};
+}
+function sculptedPiping(points,radius,parent,mat,profile='folded') {
+  const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+  const steps=Math.max(22,points.length*2), segments=12;
+  const frames=curve.computeFrenetFrames(steps,false);
+  const positions=[],indices=[];
+  for(let i=0;i<=steps;i++) {
+    const t=i/steps, center=curve.getPointAt(t);
+    const taper=Math.max(.052,Math.sin(Math.PI*t)**.33);
+    const thickness=profile==='drip'
+      ? radius*taper*(.90-.24*t+.39*Math.exp(-Math.pow((t-.76)*7,2)))
+      : radius*(.65+.35*taper)*(1+.16*Math.sin(t*27)+.07*Math.cos(t*43));
+    for(let j=0;j<segments;j++) {
+      const a=j*2*Math.PI/segments;
+      const r=thickness*(profile==='folded'?1+.11*Math.cos(3*a-t*14):1);
+      const point=center.clone().addScaledVector(frames.normals[i],r*Math.cos(a))
+        .addScaledVector(frames.binormals[i],r*Math.sin(a)*.87);
+      positions.push(point.x,point.y,point.z);
+    }
+  }
+  for(let i=0;i<steps;i++) for(let j=0;j<segments;j++) {
+    const a=i*segments+j,b=i*segments+(j+1)%segments,c=a+segments,d=b+segments;
+    indices.push(a,b,c,b,d,c);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const piping=mesh(geometry,mat,0,0,0,parent);
+  piping.castShadow=profile!=='drip';
+  return piping;
+}
+
+function marshmallowPuffGeometry() {
+  const geometry=new T.SphereGeometry(1,24,16);
+  const {position,normal}=geometry.attributes;
+  const tint=[];
+  const power=3.05;
+  for(let i=0;i<position.count;i++) {
+    const dx=position.getX(i),dy=position.getY(i),dz=position.getZ(i);
+    const radius=.5/Math.pow(Math.abs(dx)**power+Math.abs(dy)**power+Math.abs(dz)**power,1/power);
+    const x=dx*radius,y=dy*radius,z=dz*radius;
+    const squash=Math.max(0,(-y-.175)/.325);
+    const squeeze=.078*squash*squash;
+    position.setXYZ(i,x,y+squeeze,z);
+    const nx=Math.sign(x)*Math.abs(x)**(power-1);
+    const ny=Math.sign(y)*Math.abs(y)**(power-1)/(1-.156*squash/.325);
+    const nz=Math.sign(z)*Math.abs(z)**(power-1);
+    const length=Math.hypot(nx,ny,nz);
+    normal.setXYZ(i,nx/length,ny/length,nz/length);
+    const shade=.89+.11*(y+.5);
+    tint.push(shade,shade,shade+.014*squash);
+  }
+  geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+  return geometry;
+}
+
+function buildMarshmallowHouse() {
+  const ginger=material('#ae6237'), sugarCookie=material('#d18a51'), toastEdge=material('#8f4d30');
+  const cream=material('#fff0df',.40), pink=material('#f0a5b9',.39), mint=material('#a9cbaf',.39);
+  const lilac=material('#bcadcf',.41), blue=material('#a5c8db',.39), lemon=material('#f2d29c',.44);
+  const chocolate=material('#633e39'), berry=material('#c36587');
+  const lit=new T.MeshStandardMaterial({
+    color:'#ffd593',emissive:'#da7836',emissiveIntensity:.37,roughness:.35
+  });
+  const palette=[pink,mint,lilac,blue,lemon,cream].map(color=>{
+    const puff=color.clone();
+    puff.roughness=.88;
+    puff.vertexColors=true;
+    return puff;
+  });
+  const marshGeometry=marshmallowPuffGeometry();
+  function puffAt(group,index,x,y,z,w,h,d) {
+    const marshmallow=mesh(marshGeometry,palette[index%palette.length],x,y,z,group);
+    marshmallow.scale.set(w,h,d);
+    return marshmallow;
+  }
+  const bakedTile=sugarCookie.clone();
+  Object.assign(bakedTile,detailMaps);
+  bakedTile.roughness=.68;
+  const tileGeometry=new RoundedBoxGeometry(.785,.15,.767,3,.064);
+  const tileV=tileGeometry.attributes.position;
+  const tileUV=[];
+  for(let i=0;i<tileV.count;i++) tileUV.push(tileV.getX(i)/.785+.5,tileV.getZ(i)/.767+.5);
+  tileGeometry.setAttribute('uv',new T.Float32BufferAttribute(tileUV,2));
+  const base=component('base','בסיס ביסקוויט');
+  box(3.94,.19,3.45,.09,toastEdge,0,.115,0,base);
+  box(3.87,.065,3.39,.03,cream,0,.196,0,base);
+  const profile=new T.Shape();
+  profile.moveTo(-1.91,.19);
+  profile.lineTo(1.91,.19);
+  profile.lineTo(.085,4.55);
+  profile.quadraticCurveTo(0,4.77,-.10,4.52);
+  profile.lineTo(-1.91,.19);
+  profile.closePath();
+
+  const shell=component('body','גוף בית הג׳ינג׳ר',['base']);
+  solid(profile,2.82,.055,toastEdge,0,0,-1.42,shell);
+  const facade=component('front','חזית עוגיית ג׳ינג׳ר',['body']);
+  solid(profile,.104,.062,ginger,0,0,1.405,facade);
+  solid(profile,.062,.038,sugarCookie,0,0,1.50,facade).scale.set(.94,.965,1);
+
+  const door=component('door','דלת לב ומסגרת מרשמלו',['front']);
+  solid(arch(1.24,1.58),.095,.064,chocolate,0,.24,1.558,door);
+  solid(arch(.97,1.45),.055,.036,toastEdge,0,.267,1.67,door);
+  for(const x of [-.29,-.15,0,.15,.29]) {
+    box(.022,.93,.025,.008,ginger,x,.76,1.742,door);
+  }
+  for(let i=0;i<27;i++) {
+    const t=i/26,a=t*Math.PI;
+    const x=.581*Math.cos(a),y=1.20+.58*Math.sin(a);
+    oval(i%2?pink:cream,x,y,1.686,.091,.090,.077,door);
+  }
+  for(const x of [-.58,.58]) for(let i=0;i<11;i++) {
+    oval(i%2?pink:cream,x,.28+i*.092,1.684,.087,.085,.077,door);
+  }
+  const heart=new T.Shape();
+  heart.moveTo(0,-.088);
+  heart.bezierCurveTo(-.17,.021,-.069,.124,0,.048);
+  heart.bezierCurveTo(.071,.124,.17,.021,0,-.088);
+  heart.closePath();
+  solid(heart,.019,.010,pink,0,1.2,1.768,door);
+  oval(lemon,.281,.80,1.795,.051,.05,.037,door);
+  box(1.30,.115,.42,.052,sugarCookie,0,.23,1.68,door);
+
+  function caramelWindow(group,x,y,w,h,tilt) {
+    const window=new T.Group();
+    window.position.set(x,y,0);
+    window.rotation.z=tilt;
+    group.add(window);
+    solid(arch(w,h),.081,.038,chocolate,0,0,.012,window);
+    solid(arch(w*.79,h*.79),.019,.018,lit,0,h*.088,.102,window);
+    // A raised icing frame sits in front of the caramel glazing.
+    const frame=[[-w*.435,.013,.146],[-w*.435,h-w*.48,.146]];
+    for(let i=0;i<=14;i++) {
+      const angle=Math.PI-i*Math.PI/14;
+      frame.push([w*.435*Math.cos(angle),h-w*.49+w*.443*Math.sin(angle),.147]);
+    }
+    frame.push([w*.435,.014,.146]);
+    sculptedPiping(frame,Math.min(.060,w*.102),window,cream);
+    box(w*.062,h*.72,.046,.016,toastEdge,0,h*.433,.140,window);
+    box(w*.73,h*.068,.039,.016,toastEdge,0,h*.42,.139,window);
+    box(w+.11,.085,.228,.035,ginger,0,.005,.121,window);
+    box(w+.082,.031,.195,.015,cream,0,.046,.132,window);
+    for(const side of [-1,1]) {
+      oval(lemon,side*w*.39,.075,.219,w*.073,w*.071,.034,window);
+    }
+  }
+  const windows=component('windows','חלונות קרמל שקועים',['front']);
+  windows.position.z=1.570;
+  for(const [x,y,w,h,tilt] of [[0,2.40,.91,.79,-.065],[-.93,.92,.34,.43,.09],[.92,1.00,.33,.42,-.10]]) {
+    caramelWindow(windows,x,y,w,h,tilt);
+  }
+  const rear=component('rearWindow','חלון קרמל ועיטור אחורי',['body']);
+  rear.rotation.y=Math.PI;
+  rear.position.z=-1.461;
+  caramelWindow(rear,.035,1.86,.67,.70,.05);
+  for(const side of [-1,1]) {
+    const points=Array.from({length:16},(_,i)=>{
+      const t=i/15,a=t*2.5*Math.PI,r=.039+.14*t;
+      return [side*(.63+Math.cos(a)*r),1.27+Math.sin(a)*r,.068];
+    });
+    sculptedPiping(points,.034,rear,pink);
+  }
+
+  const roofWidth=4.85,roofDepth=3.54;
+  for(const side of [-1,1]) {
+    const id=side<0?'leftRoof':'rightRoof';
+    const roof=roofPanel(id,side<0?'גג ביסקוויט שמאלי':'גג ביסקוויט ימני',
+      ['body','front'],roofWidth,roofDepth,toastEdge,side*.94,2.60,0);
+    roof.rotation.z=-side*1.17;
+    roofs.at(-1).height=()=>.221;
+    const wafers=new T.InstancedMesh(tileGeometry,bakedTile,24);
+    const piece=new T.Object3D();
+    for(let row=0;row<6;row++) for(let col=0;col<4;col++) {
+      const i=row*4+col;
+      piece.position.set((row-2.5)*.736+.017*Math.cos(i*1.7),.145+.013*(row%2),
+        (col-1.5)*.752+(row%2?.043:-.032));
+      piece.rotation.set(0,.063*Math.sin(i*1.6),side*(.075+.025*Math.cos(i)));
+      piece.scale.set(1+.054*Math.sin(i*2.7),1+.10*Math.cos(i*2.6),1+.047*Math.cos(i*1.5));
+      piece.updateMatrix();
+      wafers.setMatrixAt(i,piece.matrix);
+      const shade=.94+.055*Math.sin(i*2.54);
+      wafers.setColorAt(i,new T.Color().setRGB(shade,shade*.983,shade*.96));
+    }
+    wafers.instanceMatrix.needsUpdate=true;
+    wafers.receiveShadow=true;
+    roof.add(wafers);
+
+    const icing=component(id+'Icing',side<0?'זילוף שולי גג שמאל':'זילוף שולי גג ימין',[id]);
+    icing.position.copy(roof.position);
+    icing.rotation.copy(roof.rotation);
+    for(const z of [-1.73,1.73]) {
+      const face=Math.sign(z);
+      const points=Array.from({length:30},(_,i)=>{
+        const t=i/29;
+        return [(t-.5)*4.72,.163+.048*Math.sin(i*1.74),z+.025*Math.cos(i*2.7)];
+      });
+      sculptedPiping(points,.135,icing,cream);
+      // World down expressed in the roof's local coordinates.
+      const downX=side*Math.sin(1.17),downY=-Math.cos(1.17);
+      for(const [i,step] of [3,8,12,18,24,27].entries()) {
+        const [x,y,zz]=points[step];
+        const length=[.195,.32,.155,.234,.31,.142][(i+(face<0?2:0))%6];
+        sculptedPiping([
+          [x,y+.026,zz+face*.021],
+          [x+downX*.073,y+downY*.073,zz+face*.076],
+          [x+downX*length*.62,y+downY*length*.62,zz+face*.086],
+          [x+downX*length,y+downY*length,zz+face*.063]
+        ],.078+.019*Math.sin(i+side),icing,cream,'drip');
+      }
+    }
+
+    const marshmallows=component(id+'Marshmallows',side<0?'מרשמלו פסטלי משמאל':'מרשמלו פסטלי מימין',[id]);
+    marshmallows.position.copy(roof.position);
+    marshmallows.rotation.copy(roof.rotation);
+    for(const [index,mat] of palette.entries()) {
+      const batch=new T.InstancedMesh(marshGeometry,mat,3);
+      for(let i=0;i<3;i++) {
+        const n=index*3+i;
+        const x=((n*7)%19-9)*.223;
+        const z=((n*11)%17-8)*.169;
+        const h=.271+.033*Math.cos(n*1.49);
+        piece.position.set(x,.217+.390*h,z);
+        piece.rotation.set(.13*Math.sin(n*2),(n%5-2)*.19,.10*Math.cos(n*1.6));
+        piece.scale.set(.335+.054*Math.sin(n*1.7),h,.32+.041*Math.cos(n*2.4));
+        piece.updateMatrix();
+        batch.setMatrixAt(i,piece.matrix);
+      }
+      batch.instanceMatrix.needsUpdate=true;
+      marshmallows.add(batch);
+    }
+  }
+  const ridge=component('ridge','זילוף וענני מרשמלו על הרכס',['leftRoof','rightRoof']);
+  sculptedPiping(Array.from({length:24},(_,i)=>[.026*Math.sin(i*2),4.87+.039*Math.sin(i*1.6),(i-11.5)*.153]),.125,ridge,cream);
+  for(let i=0;i<10;i++) {
+    const h=.29+.046*Math.sin(i*1.67);
+    puffAt(ridge,i,.047*Math.sin(i*2),4.923+h*.37,(i-4.5)*.337,
+      .28+.036*Math.cos(i),h,.269+.035*Math.sin(i)).rotation.set(.09*Math.sin(i),.17*i,.10*Math.cos(i*2));
+  }
+
+  const chimney=component('chimney','ארובה וענני סוכר',['rightRoof']);
+  box(.55,1.04,.55,.054,toastEdge,.67,3.81,-.70,chimney);
+  for(let row=0;row<4;row++) for(const side of [-1,1]) {
+    const y=3.49+row*.22;
+    box(.51,.194,.072,.025,row%2?ginger:sugarCookie,.67,y,-.70+side*.271,chimney);
+    box(.072,.194,.51,.025,row%2?ginger:sugarCookie,.67+side*.271,y,-.70,chimney);
+  }
+  box(.68,.18,.68,.083,cream,.67,4.33,-.70,chimney);
+  for(const [x,y,z,size,mat] of [[.67,4.53,-.70,.135,cream],[.69,4.75,-.73,.187,pink],[.54,5.01,-.75,.235,cream]]) {
+    oval(mat,x,y,z,size,size*.91,size,chimney);
+  }
+
+  const sweets=component('sweets','סוכריות ספירלה ומרשמלו בכניסה',['base']);
+  for(const [x,y,z,angle] of [[-1.70,1.24,1.43,-.20],[1.66,1.10,1.39,.21]]) {
+    const pop=new T.Group();
+    pop.position.set(x,y,z);
+    pop.rotation.z=angle;
+    sweets.add(pop);
+    box(.058,y,.058,.024,cream,0,-y*.47,0,pop);
+    oval(berry,0,0,0,.263,.263,.072,pop);
+    oval(pink,0,0,.053,.223,.223,.053,pop);
+    outline(Array.from({length:35},(_,i)=>{
+      const t=i/34,a=t*4.5*Math.PI,r=.014+t*.175;
+      return [Math.cos(a)*r,Math.sin(a)*r,.109-.026*t];
+    }),.020,cream,pop);
+  }
+  for(const [i,[x,y,z]] of [[-1.61,.30,1.53],[-1.34,.31,1.67],[-1.48,.51,1.56],
+    [1.49,.30,1.60],[1.28,.29,1.73],[1.54,.51,1.57],[1.83,.27,1.31]].entries()) {
+    puffAt(sweets,i,x,y+.016,z,.282+.037*Math.sin(i*2),.245+.038*Math.cos(i),.26).rotation.set(.12,-.32+i*.16,-.16+i*.052);
+  }
+}
+
+function bakedDetail(base) {
+  if(!detailMaterials.has(base)) {
+    const finish=base.clone();
+    Object.assign(finish,detailMaps,{bumpScale:.028,roughness:.68});
+    detailMaterials.set(base,finish);
+  }
+  return detailMaterials.get(base);
+}
+function sugarTwist(x,y,z,length,radius,first,second,parent) {
+  const count=Math.ceil(length/(radius*4.8));
+  for(const [strand,mat] of [first,second].entries()) {
+    const points=Array.from({length:count*10+1},(_,i)=>{
+      const t=i/(count*10), angle=t*count*2*Math.PI+strand*Math.PI;
+      return [x+radius*.56*Math.cos(angle),y+length*t,z+radius*.56*Math.sin(angle)];
+    });
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p)));
+    mesh(new T.TubeGeometry(curve,count*12,radius*.57,7,false),mat,0,0,0,parent);
+  }
+}
+function sugarBeads(items,mat,parent) {
+  const batch=new T.InstancedMesh(detailBeadGeometry,mat,items.length);
+  const piece=new T.Object3D();
+  for(const [i,[x,y,z,r]] of items.entries()) {
+    piece.position.set(x,y,z);
+    piece.scale.set(r,r*.93,r*.78);
+    piece.updateMatrix();
+    batch.setMatrixAt(i,piece.matrix);
+  }
+  batch.instanceMatrix.needsUpdate=true;
+  parent.add(batch);
+}
+
+const detailMaps=bakedCookieMaps();
+const detailMaterials=new Map();
+const detailBeadGeometry=new T.SphereGeometry(1,12,8);
+const caramelGlass=new T.MeshStandardMaterial({
+  color:'#ffd495',emissive:'#c17832',emissiveIntensity:.35,roughness:.30
+});
+const models=new Map();
+function registerModel(id,build,target,distance) {
+  house=new T.Group();
+  house.visible=false;
+  scene.add(house);
+  parts=new Map();
+  roofs=[];
+  build();
+  models.set(id,{house,parts,roofs,target,distance,placed:new Set(),decorations:[],history:[]});
+}
+if(!shopOrder){
+registerModel('cottage',buildCottage,1.80,1);
+registerModel('bakery',buildBakery,1.46,1.10);
+registerModel('castle',buildCastle,1.88,1.18);
+registerModel('winter',buildWinterCottage,2.63,1.32);
+registerModel('cupcake',buildCupcakeShop,2.22,1.12);
+registerModel('moon',buildMoonHouse,2.28,1.14);
+}
+registerModel('marshmallow',buildMarshmallowHouse,2.54,1.22);
+let currentModel=models.get('marshmallow');
+({house,parts,roofs}=currentModel);
+house.visible=true;
+
+const cookies = {
+  jam:['פרח ריבה',.42], checker:['משבצות',.38], spiral:['ספירלה',.37],
+  butter:['עוגיית חמאה',.35], flower:['פרח וניל',.27], cocoa:['עוגיית קקאו',.26]
+};
+function makeCookie(type, parent) {
+  switch(type) {
+    case 'jam': flower(0,0,.39,biscuit[2],true,parent); break;
+    case 'flower': flower(0,0,.24,biscuit[1],false,parent); break;
+    case 'cocoa': roundCookie(.26,cocoa,0,0,parent); break;
+    case 'checker':
+      box(.53,.17,.53,.055,toast,0,.139,0,parent);
+      for(const x of [-1,1]) for(const z of [-1,1]) {
+        box(.247,.10,.247,.035,x===z?edge:biscuit[1],x*.131,.239,z*.131,parent);
+      }
+      break;
+    case 'spiral': {
+      roundCookie(.37,edge,0,0,parent);
+      const spiral=[];
+      for(let i=0;i<=40;i++) {
+        const p=i/40, angle=p*Math.PI*3.5, rad=.018+p*.28;
+        spiral.push([rad*Math.cos(angle),.279-.039*p*p,rad*Math.sin(angle)]);
+      }
+      outline(spiral,.024,biscuit[1],parent);
+      break;
+    }
+    case 'butter':
+      oval(toast,0,.17,0,.26,.12,.34,parent);
+      for(let i=-3;i<=3;i++) {
+        const x=i*.062;
+        oval(biscuit[0],x,.249,0,.025,.036,.28-Math.abs(x)*.58,parent).rotation.y=.14;
+      }
+      break;
+  }
+}
+scene.add(new T.HemisphereLight('#fff5ea','#c88d6c',2.05));
+const light=new T.DirectionalLight('#fff0d9',3.15);
+light.position.set(-4,7,5);
+light.castShadow=true;
+light.shadow.mapSize.setScalar(shopOrder?1024:1536);
+Object.assign(light.shadow.camera,{left:-5,right:5,top:5,bottom:-5});
+light.shadow.normalBias=.025;
+scene.add(light);
+const fill=new T.DirectionalLight('#fff7eb',.65);
+fill.position.set(5,4,-5);
+scene.add(fill);
+const ground=new T.Mesh(new T.PlaneGeometry(200,200),material('#46405a',.95));
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const ui = Object.fromEntries(
+  ['tray','hint','parts','progress','tabs','undo','finish','finish-dialog','drag-label','models','reference','reset-view']
+    .map(id=>[id,document.getElementById(id)])
+);
+const canvas=renderer.domElement;
+let {placed,decorations,history}=currentModel;
+const raycaster=new T.Raycaster();
+const pointer=new T.Vector2();
+const ghostMat=new T.MeshBasicMaterial({
+  color:'#ffbfd7',
+  transparent:true,
+  opacity:.45,
+  depthWrite:false,
+  toneMapped:false
+});
+const creamColors={
+  vanilla:['וניל',vanilla], strawberry:['תות',material('#f5a8b7',.28)],
+  chocolate:['שוקולד',material('#a15a33',.3)]
+};
+let tab='build', selected='base', ghost=null, finished=false;
+let stroke=null, paletteDrag=null, sceneTap=null, notice='';
+let reference=false, editorView=null;
+
+const orders=[
+  firstOrder,
+  {model:'cottage',witch:'מכשפת היער',house:'בית עוגיות',note:'בני לי בקתה קטנה מתחת לעצים. אני מזהה את הבית שלי לפי ספירלות השוקולד.',cookies:[['spiral',2]],icing:[['chocolate',1]],reward:35},
+  {model:'bakery',witch:'מכשפת הריבות',house:'קונדיטוריית תות',note:'הקונדיטוריה נפתחת עם הזריחה. קשטי את הגג בפרחי ריבה ובזילוף תות.',cookies:[['jam',2]],icing:[['strawberry',2]],reward:40},
+  {model:'castle',witch:'מכשפת המגדלים',house:'טירת ממתקים',note:'אני צריכה טירה למועדון המכשפות. שימי עוגיית משבצות ועוגיית קקאו, עם פסי שוקולד.',cookies:[['checker',1],['cocoa',1]],icing:[['chocolate',2]],reward:45},
+  {model:'winter',witch:'מכשפת הכפור',house:'בקתת סוכר מושלגת',note:'גם אצלנו בשלג צריך קצת צבע. הוסיפי לגג פרח ריבה ועוגיית חמאה, לצד זילוף וניל.',cookies:[['jam',1],['butter',1]],icing:[['vanilla',2]],reward:45},
+  {model:'cupcake',witch:'מכשפת המסיבות',house:'חנות קאפקייקס',note:'יש מסיבה הערב. קשטי את הכיפה בעוגיית חמאה ובעוגיית פרח, וזלפי תות ווניל.',cookies:[['butter',1],['flower',1]],icing:[['strawberry',1],['vanilla',1]],reward:40},
+  {model:'moon',witch:'מכשפת הסהר',house:'סהר קקאו מכושף',note:'המדף שלי קטן. עוגיית קקאו אחת ופס שוקולד אחד יספיקו בהחלט.',cookies:[['cocoa',1]],icing:[['chocolate',1]],reward:30}
+];
+let delivered=new Set([...readDelivered()].filter(id=>orders.some(order=>order.model===id)));
+let activeOrder=null;
+const orderBoard=document.getElementById('order-board');
+const orderButton=document.getElementById('open-orders');
+const orderPanel=document.getElementById('active-order');
+const orderList=document.getElementById('order-list');
+const orderMessage=document.getElementById('order-message');
+const orderBalance=document.getElementById('order-balance');
+const orderTitle=document.getElementById('order-title');
+const orderChecks=document.getElementById('order-checks');
+const submitOrder=document.getElementById('submit-order');
+
+function requirements(order,model) {
+  return [
+    {label:'חלקי המבנה',current:model.placed.size,total:model.parts.size},
+    ...order.cookies.map(([id,total])=>({
+      label:'עוגייה · '+cookies[id][0],current:model.decorations.filter(d=>d.kind==='cookie'&&d.id===id).length,total
+    })),
+    ...order.icing.map(([id,total])=>({
+      label:'קווי זילוף · '+creamColors[id][0],
+      current:model.decorations.filter(d=>d.kind==='icing'&&d.flavor===id&&d.isLine).length,total
+    }))
+  ];
+}
+function totalCoins() {
+  return orders.filter(order=>delivered.has(order.model)).reduce((sum,order)=>sum+order.reward,0);
+}
+function renderOrder() {
+  orderBalance.textContent=totalCoins()+' מטבעות';
+  orderPanel.hidden=!activeOrder;
+  if(!activeOrder) return;
+  orderTitle.textContent=activeOrder.witch+' · '+activeOrder.house;
+  const matching=models.get(activeOrder.model)===currentModel;
+  orderChecks.replaceChildren();
+  for(const {label,current,total} of requirements(activeOrder,models.get(activeOrder.model))) {
+    const item=document.createElement('li');
+    item.className=current>=total?'done':'';
+    item.textContent=(current>=total?'✓ ':'')+label+' '+Math.min(current,total)+'/'+total;
+    orderChecks.append(item);
+  }
+  submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
+}
+function openOrderBoard(message='') {
+  orderMessage.textContent=message||delivered.size+' מתוך '+orders.length+' הזמנות נמסרו';
+  orderList.replaceChildren();
+  for(const order of orders) {
+    const card=document.createElement('li');
+    card.className='order-card';
+    const title=document.createElement('h3');
+    title.textContent=order.witch+' · '+order.house;
+    const line=document.createElement('p');
+    line.textContent=order.note;
+    const action=document.createElement('button');
+    const complete=delivered.has(order.model);
+    action.textContent=complete?'נמסר':order===activeOrder?'חזרה להזמנה':'קבלי הזמנה · '+order.reward+' מטבעות';
+    action.disabled=complete;
+    action.onclick=()=>acceptOrder(order);
+    card.append(title,line,action);
+    orderList.append(card);
+  }
+  orderBoard.showModal();
+}
+function goToOrder() {
+  if(reference) showReference(false);
+  selectModel(activeOrder.model);
+  finished=false;
+  setTab('build');
+}
+function acceptOrder(order) {
+  activeOrder=order;
+  orderBoard.close();
+  goToOrder();
+}
+orderButton.onclick=()=>openOrderBoard();
+submitOrder.onclick=()=>{
+  if(!activeOrder) return;
+  if(models.get(activeOrder.model)!==currentModel) return goToOrder();
+  const remaining=requirements(activeOrder,currentModel).filter(item=>item.current<item.total);
+  if(remaining.length) {
+    notice='עוד חסר: '+remaining.map(item=>item.label+' ('+(item.total-item.current)+')').join(' · ');
+    refresh();
+    return;
+  }
+  const order=activeOrder;
+  try {
+    delivered=recordDelivery(order.model);
+  } catch {
+    notice='לא הצלחנו לשמור את המסירה. אפשר לנסות שוב.';
+    refresh();
+    return;
+  }
+  if(shopOrder){
+    location.replace('./?delivery='+order.model);
+    return;
+  }
+  activeOrder=null;
+  if(reference) showReference(false);
+  finished=true;
+  notice=order.witch+' קיבלה את הבית. הרווחת '+order.reward+' מטבעות!';
+  refresh();
+};
+
+function available(part) {
+  return part.prerequisites.every(id=>placed.has(id));
+}
+function visibleRoofs() {
+  return roofs.filter(({id})=>placed.has(id)).map(({surface})=>surface);
+}
+function removeGroup(group) {
+  group.removeFromParent();
+  group.traverse(child=>{
+    if(child.isMesh && child.geometry!==ballGeometry && child.geometry!==creamGeometry) child.geometry.dispose();
+  });
+}
+function setGhost() {
+  ghost?.removeFromParent();
+  ghost=null;
+  if(tab!=='build' || finished || reference || !selected) return;
+  const part=parts.get(selected);
+  if(placed.has(selected) || !available(part)) return;
+  ghost=part.group.clone(true);
+  ghost.visible=true;
+  ghost.traverse(child=>{
+    if(!child.isMesh) return;
+    child.material=ghostMat;
+    child.castShadow=false;
+    child.receiveShadow=false;
+  });
+  house.add(ghost);
+  scene.updateMatrixWorld(true);
+}
+function selectNextPart() {
+  selected=[...parts].find(([id,part])=>!placed.has(id)&&available(part))?.[0]??null;
+}
+function setTab(nextTab) {
+  if (stroke) endStroke();
+  tab=nextTab;
+  notice='';
+  if(tab==='build') selectNextPart();
+  else selected=tab==='cookies'?'jam':'vanilla';
+  refresh();
+}
+function button(label,id,disabled=false) {
+  const element=document.createElement('button');
+  element.type='button';
+  element.textContent=label;
+  element.disabled=disabled;
+  element.dataset.part=id;
+  element.setAttribute('aria-pressed',String(id===selected));
+  return element;
+}
+function refresh() {
+  setGhost();
+  renderOrder();
+  const baked=decorations.filter(item=>item.kind==='cookie').length;
+  ui.progress.textContent=reference?'דגם לדוגמה · מורכב ומקושט':placed.size+' מתוך '+parts.size+' חלקים · '+baked+' עוגיות על הגג';
+  ui.undo.disabled=!history.length||finished;
+  ui.undo.hidden=finished||reference;
+  ui.tabs.hidden=finished||reference;
+  ui.parts.hidden=finished||reference;
+  ui.finish.hidden=reference;
+  ui.finish.textContent=finished?'חזרה לעריכה':'היצירה שלי';
+  ui.reference.textContent=reference?'חזרה למשחק':'דגם שלם לדוגמה';
+  ui.reference.setAttribute('aria-pressed',String(reference));
+  ui['reset-view'].hidden=!reference;
+  restart.hidden=reference;
+  for(const element of ui.tabs.querySelectorAll('button')){
+    element.setAttribute('aria-pressed',String(element.dataset.tab===tab));
+    element.disabled=element.dataset.tab!=='build'&&!visibleRoofs().length;
+  }
+  ui.parts.replaceChildren();
+  if (tab==='build') {
+    for(const [id,part] of parts) {
+      if(placed.has(id)||!available(part)) continue;
+      ui.parts.append(button(part.label,id));
+    }
+  } else if(tab==='cookies'){
+    for(const [id,[label]] of Object.entries(cookies)) ui.parts.append(button(label,id));
+  } else {
+    for(const [id,[label]] of Object.entries(creamColors)) ui.parts.append(button(label,id));
+  }
+  let hint;
+  if(reference) hint='גררי לסיבוב, גללי או צבטי לזום. גררי עם הלחצן הימני או Shift כדי להזיז בתצוגה.';
+  else if(finished) hint='גררי לסיבוב וגללי או צבטי כדי להתקרב.';
+  else if(tab==='icing') hint='גררי על הגג לזילוף. לסיבוב גררי ברקע, בלחצן ימני או בשתי אצבעות.';
+  else if(tab==='cookies') hint='גררי עוגייה לגג או לחצי להנחה. גררי בתצוגה כדי לסובב.';
+  else if(selected) hint='גררי חלק למקום המסומן או לחצי להנחה. גררי בתצוגה כדי לסובב.';
+  else hint='כל החלקים במקום. אפשר להמשיך עם עוגיות וקצפת.';
+  ui.hint.textContent=notice||hint;
+}
+function cast(x,y,objects) {
+  if(!objects.length) return null;
+  const rect=canvas.getBoundingClientRect();
+  if(x<rect.left||x>rect.right||y<rect.top||y>rect.bottom) return null;
+  pointer.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);
+  camera.updateMatrixWorld();
+  scene.updateMatrixWorld(true);
+  raycaster.setFromCamera(pointer,camera);
+  return raycaster.intersectObjects(objects,true)[0]??null;
+}
+function roofPoint(x,y) {
+  const hit=cast(x,y,visibleRoofs());
+  if(!hit) return null;
+  const panel=roofs.find(entry=>entry.surface===hit.object);
+  if(hit.face.normal.y<(panel.height ? .14 : .45)) return null;
+  return {...panel,point:panel.roof.worldToLocal(hit.point.clone())};
+}
+function mountRoofObject(item,x,z,yaw,height) {
+  if(!height) {
+    item.position.set(x,0,z);
+    item.rotation.y=yaw;
+    return;
+  }
+  const d=.015;
+  const dx=(height(x+d,z)-height(x-d,z))/(2*d);
+  const dz=(height(x,z+d)-height(x,z-d))/(2*d);
+  const normal=new T.Vector3(-dx,1,-dz).normalize();
+  item.position.set(x,height(x,z),z).addScaledVector(normal,-.105);
+  item.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),normal);
+  item.rotateY(yaw);
+}
+function placeAt(x,y) {
+  if(finished||reference||!selected||document.elementFromPoint(x,y)!==canvas) return;
+  notice='';
+  if(tab==='build') {
+    if(!ghost||!cast(x,y,[ghost])) {
+      notice='הניחי את החלק על האזור הבהיר המסומן. אפשר לסובב את הבית כדי להגיע אליו.';
+    } else {
+      const id=selected;
+      placed.add(id);
+      parts.get(id).group.visible=true;
+      history.push({kind:'part',id});
+      selectNextPart();
+    }
+  } else if(tab==='cookies') {
+    const target=roofPoint(x,y);
+    if(!target) {
+      notice='בחרי נקודה על אחד ממשטחי הגג.';
+    } else {
+      const {roof,point,width,depth,height,radius:roundRoof}=target;
+      const radius=cookies[selected][1];
+      const xLimit=width/2-.045-radius;
+      const zLimit=depth/2-.045-radius;
+      let px=T.MathUtils.clamp(point.x,-xLimit,xLimit);
+      let pz=T.MathUtils.clamp(point.z,-zLimit,zLimit);
+      if(roundRoof) {
+        const length=Math.hypot(px,pz);
+        const scale=Math.min(1,(roundRoof-radius-.065)/Math.max(length,.001));
+        px*=scale;
+        pz*=scale;
+        if(Math.hypot(px,pz)<.46&&placed.has('cherry')) {
+          ui.hint.textContent='השאירי קצת מקום ליד הדובדבן.';
+          return;
+        }
+      }
+      if(decorations.some(item=>item.kind==='cookie'&&item.group.parent===roof&&
+        Math.hypot(item.group.position.x-px,item.group.position.z-pz)<(item.radius+radius)*.82)) {
+        notice='כבר יש כאן עוגייה. נסי להניח אותה במקום פנוי.';
+      } else {
+        const group=new T.Group();
+        mountRoofObject(group,px,pz,(Math.random()-.5)*.7,height);
+        makeCookie(selected,group);
+        roof.add(group);
+        const item={kind:'cookie',id:selected,group,radius};
+        decorations.push(item);
+        history.push(item);
+      }
+    }
+  }
+  refresh();
+}
+const creamGeometry=new T.SphereGeometry(1,14,10);
+function creamAt(group,point,angle,mat,height) {
+  if(height) {
+    const mount=new T.Group();
+    mountRoofObject(mount,point.x,point.z,angle,height);
+    group.add(mount);
+    creamAt(mount,new T.Vector3(),0,mat);
+    return;
+  }
+  const mound=mesh(creamGeometry,mat,point.x,.145,point.z,group);
+  mound.scale.set(.116,.094,.091);
+  mound.rotation.y=angle;
+  const tip=mesh(creamGeometry,mat,point.x+.035*Math.cos(angle),.208,point.z-.035*Math.sin(angle),group);
+  tip.scale.set(.063,.052,.051);
+  tip.rotation.y=angle;
+}
+function createCompletedModel(model,id) {
+  const example=new T.Group();
+  example.matrixAutoUpdate=model.house.matrixAutoUpdate;
+  if(example.matrixAutoUpdate) example.scale.copy(model.house.scale);
+  else example.matrix.copy(model.house.matrix);
+  const roofCopies=new Map();
+  for(const [partId,{group}] of model.parts) {
+    const copy=group.clone(true);
+    copy.visible=true;
+    example.add(copy);
+    roofCopies.set(partId,copy);
+  }
+  for(const [index,{id:roofId,width,depth,height}] of model.roofs.entries()) {
+    const roof=roofCopies.get(roofId);
+    const compact=Math.min(width,depth)<1.7;
+    const layout=compact
+      ? [['jam',0,0],['cocoa',-.66,-.56],['flower',.66,.56]]
+      : [['jam',-.44,.51],['checker',-.47,-.51],['spiral',.46,-.24],['flower',.49,.56],['butter',0,-.67],['cocoa',0,.18]];
+    const options=id==='bakery'&&width>4
+      ? [['jam',-.70,0],['checker',-.36,.27],['spiral',0,-.21],['butter',.35,.23],['flower',.69,-.11]]
+      : layout;
+    const winterSweets=index===0
+      ? [['cocoa',.43,-.68],['flower',-.56,.60]]
+      : [['flower',.50,.51],['jam',-.31,-.45],['cocoa',.54,-.56]];
+    const cupcakeSweets=[['flower',-.47,.25],['cocoa',.48,.30],['jam',.26,-.51],['butter',-.37,-.39]];
+    const moonSweets=[['cocoa',-.43,.01],['flower',.32,-.16]];
+    const sweets=id==='marshmallow'?[]:id==='moon'?moonSweets:id==='winter'?winterSweets:id==='cupcake'?cupcakeSweets:options;
+    for(const [type,u,v] of sweets) {
+      const cookie=new T.Group();
+      mountRoofObject(cookie,u*width/2,v*depth/2,u*.37,height);
+      if(id==='winter') cookie.scale.set(.48,.75,.48);
+      if(id==='cupcake') cookie.scale.setScalar(.53);
+      if(id==='moon') cookie.scale.setScalar(.66);
+      if(compact&&id!=='bakery') cookie.scale.setScalar(.78);
+      makeCookie(type,cookie);
+      roof.add(cookie);
+    }
+    if(id==='winter'||id==='cupcake'||id==='moon'||id==='marshmallow') continue;
+    const color=id==='bakery'||id==='castle'&&index===0?'strawberry':'vanilla';
+    const icing=creamColors[color][1];
+    for(const side of [-1,1]) {
+      const length=width-.32;
+      const count=Math.floor(length/.20);
+      for(let i=0;i<=count;i++) {
+        const x=length*(i/count-.5);
+        const z=side*(depth/2-.13);
+        if(id==='castle'&&Math.abs(x)>width/2-.35) continue;
+        creamAt(roof,new T.Vector3(x,0,z),side*.42,icing);
+      }
+    }
+  }
+  return example;
+}
+function showReference(visible) {
+  if(stroke) endStroke();
+  reference=visible;
+  sceneTap=null;
+  if(visible) {
+    editorView={camera:camera.position.clone(),target:orbit.target.clone()};
+    house.visible=false;
+    scene.add(currentModel.example);
+  } else {
+    currentModel.example.removeFromParent();
+    house.visible=true;
+    camera.position.copy(editorView.camera);
+    orbit.target.copy(editorView.target);
+    orbit.update();
+    editorView=null;
+  }
+  notice='';
+  refresh();
+  resize();
+  if(visible) reset();
+}
+
+function draw(x,y) {
+  if(!stroke) return;
+  if(document.elementFromPoint(x,y)!==canvas) {
+    stroke.last=null;
+    return;
+  }
+  const hit=roofPoint(x,y);
+  if(!hit) {
+    stroke.last=null;
+    return;
+  }
+  const {roof,point,height}=hit;
+  let group=stroke.groups.get(roof);
+  if(!group) {
+    group=new T.Group();
+    roof.add(group);
+    stroke.groups.set(roof,group);
+  }
+  if(stroke.last?.roof!==roof) {
+    creamAt(group,point,0,creamColors[stroke.flavor][1],height);
+    stroke.last={roof,point};
+    return;
+  }
+  const start=stroke.last.point;
+  const distance=Math.hypot(point.x-start.x,point.z-start.z);
+  const steps=Math.floor(distance/.105);
+  if(!steps) return;
+  stroke.steps+=steps;
+  const angle=Math.atan2(start.z-point.z,point.x-start.x);
+  for(let i=1;i<=steps;i++) {
+    creamAt(group,start.clone().lerp(point,i*.105/distance),angle,creamColors[stroke.flavor][1],height);
+  }
+  stroke.last={roof,point:start.clone().lerp(point,steps*.105/distance)};
+}
+function endStroke() {
+  if(stroke?.groups.size) {
+    const groups=[...stroke.groups.values()];
+    const item={kind:'icing',flavor:stroke.flavor,isLine:stroke.steps>=3,groups};
+    decorations.push(item);
+    history.push(item);
+  }
+  stroke=null;
+  refresh();
+}
+function rollback(item) {
+  if(item.kind==='part') {
+    placed.delete(item.id);
+    parts.get(item.id).group.visible=false;
+    return;
+  }
+  for(const group of item.groups??[item.group]) removeGroup(group);
+  decorations.splice(decorations.indexOf(item),1);
+}
+ui.undo.onclick=()=>{
+  if(!history.length) return;
+  const item=history.pop();
+  rollback(item);
+  notice='';
+  if(item.kind==='part') setTab('build');
+  else refresh();
+};
+ui.tabs.onclick=event=>{
+  const nextTab=event.target.dataset.tab;
+  if(nextTab) setTab(nextTab);
+};
+ui.reference.onclick=()=>showReference(!reference);
+ui['reset-view'].onclick=reset;
+ui.finish.onclick=()=>{
+  finished=!finished;
+  notice='';
+  refresh();
+};
+ui.models.onclick=event=>selectModel(event.target.dataset.model);
+function selectModel(id) {
+  const next=models.get(id);
+  if(!next||next===currentModel) return;
+  if(reference) currentModel.example.removeFromParent();
+  if(stroke) endStroke();
+  house.visible=false;
+  currentModel=next;
+  ({house,parts,roofs,placed,decorations,history}=currentModel);
+  house.visible=!reference;
+  if(reference) scene.add(currentModel.example);
+  scene.background.set(id==='marshmallow'?'#25304b':id==='moon'?'#171826':id==='winter'?'#ddd8e8':id==='cupcake'?'#f7e7df':'#f6e8d5');
+  ground.material.color.set(id==='marshmallow'?'#46405a':id==='moon'?'#252436':'#f6e8d5');
+  finished=false;
+  sceneTap=null;
+  for(const button of ui.models.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed',String(button.dataset.model===id));
+  }
+  setTab('build');
+  resize();
+  reset();
+  if(reference) editorView={camera:camera.position.clone(),target:orbit.target.clone()};
+}
+const restart=document.createElement('button');
+restart.textContent='איפוס המבנה';
+document.querySelector('#actions').append(restart);
+restart.onclick=()=>{
+  const dialog=ui['finish-dialog'];
+  dialog.returnValue='cancel';
+  dialog.showModal();
+};
+ui['finish-dialog'].onclose=()=>{
+  if(ui['finish-dialog'].returnValue!=='restart') return;
+  while(history.length) rollback(history.pop());
+  finished=false;
+  reset();
+  setTab('build');
+};
+function choose(id) {
+  selected=id;
+  notice='';
+  for(const item of ui.parts.children) item.setAttribute('aria-pressed',String(item.dataset.part===id));
+  setGhost();
+}
+ui.parts.addEventListener('click',event=>{
+  const id=event.target.dataset.part;
+  if(id && event.detail===0) {
+    choose(id);
+    refresh();
+  }
+});
+ui.parts.addEventListener('pointerdown',event=>{
+  const id=event.target.dataset.part;
+  if(!id||!event.isPrimary||event.button!==0) return;
+  paletteDrag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY};
+  event.target.setPointerCapture(event.pointerId);
+  choose(id);
+});
+ui.parts.addEventListener('pointermove',event=>{
+  if(paletteDrag?.pointer!==event.pointerId||tab==='icing') return;
+  if(Math.hypot(event.clientX-paletteDrag.startX,event.clientY-paletteDrag.startY)<8) return;
+  const label=ui['drag-label'];
+  label.hidden=false;
+  label.textContent=event.target.textContent;
+  label.style.transform='translate('+event.clientX+'px,'+event.clientY+'px)';
+});
+ui.parts.addEventListener('pointerup',event=>{
+  if(paletteDrag?.pointer!==event.pointerId) return;
+  const distance=Math.hypot(event.clientX-paletteDrag.startX,event.clientY-paletteDrag.startY);
+  paletteDrag=null;
+  ui['drag-label'].hidden=true;
+  if(distance>8&&tab!=='icing') placeAt(event.clientX,event.clientY);
+  else refresh();
+});
+ui.parts.addEventListener('pointercancel',()=>{paletteDrag=null;ui['drag-label'].hidden=true;refresh();});
+
+const touches=new Map();
+const cameraOffset=new T.Vector3();
+const cameraAngle=new T.Spherical();
+function rotateCamera(dx,dy,zoom=1) {
+  cameraOffset.copy(camera.position).sub(orbit.target);
+  cameraAngle.setFromVector3(cameraOffset);
+  const speed=2*Math.PI/(canvas.clientHeight||1);
+  cameraAngle.theta-=dx*speed;
+  cameraAngle.phi=T.MathUtils.clamp(cameraAngle.phi-dy*speed,.05,orbit.maxPolarAngle);
+  cameraAngle.radius=T.MathUtils.clamp(cameraAngle.radius*zoom,orbit.minDistance,orbit.maxDistance);
+  camera.position.copy(orbit.target).add(cameraOffset.setFromSpherical(cameraAngle));
+  orbit.update();
+}
+const panRight=new T.Vector3(), panUp=new T.Vector3(), panDelta=new T.Vector3();
+function panReference(dx,dy) {
+  const span=2*camera.position.distanceTo(orbit.target)*Math.tan(camera.fov*Math.PI/360);
+  const units=span/(canvas.clientHeight||1);
+  camera.updateMatrixWorld();
+  panRight.setFromMatrixColumn(camera.matrixWorld,0);
+  panUp.setFromMatrixColumn(camera.matrixWorld,1);
+  panDelta.copy(panRight).multiplyScalar(-dx*units).addScaledVector(panUp,dy*units);
+  if(orbit.target.clone().add(panDelta).distanceTo(new T.Vector3(0,currentModel.target,0))>5) return;
+  orbit.target.add(panDelta);
+  camera.position.add(panDelta);
+  orbit.update();
+}
+function touchFrame() {
+  if(touches.size!==2) return null;
+  const [a,b]=touches.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,distance:Math.hypot(a.x-b.x,a.y-b.y)};
+}
+canvas.addEventListener('contextmenu',event=>event.preventDefault());
+canvas.addEventListener('pointerdown',event=>{
+  const {pointerId,clientX:x,clientY:y}=event;
+  const touch=event.pointerType==='touch';
+  if(event.button!==0&&event.button!==2) return;
+  canvas.setPointerCapture(pointerId);
+  if(touch) {
+    touches.set(pointerId,{x,y});
+    if(touches.size>1) {
+      sceneTap=null;
+      if(stroke) endStroke();
+      return;
+    }
+  }
+  if(!finished&&!reference&&tab==='icing'&&event.button===0&&roofPoint(x,y)) {
+    notice='';
+    stroke={pointer:pointerId,flavor:selected,groups:new Map(),steps:0,last:null,start:touch?{x,y}:null};
+    if(!touch) draw(x,y);
+    return;
+  }
+  sceneTap={pointer:pointerId,x,y,lastX:x,lastY:y,rotating:event.button===2,panning:reference&&(event.button===2||event.shiftKey),canPlace:!reference&&event.button===0&&tab!=='icing'};
+});
+canvas.addEventListener('pointermove',event=>{
+  const {pointerId,clientX:x,clientY:y}=event;
+  if(touches.has(pointerId)) {
+    const before=touchFrame();
+    touches.set(pointerId,{x,y});
+    const after=touchFrame();
+    if(before&&after) {
+      rotateCamera(after.x-before.x,after.y-before.y,before.distance/Math.max(1,after.distance));
+      return;
+    }
+    if(touches.size>1) return;
+  }
+  if(stroke?.pointer===pointerId) {
+    if(stroke.start) {
+      if(Math.hypot(x-stroke.start.x,y-stroke.start.y)<5) return;
+      draw(stroke.start.x,stroke.start.y);
+      stroke.start=null;
+    }
+    draw(x,y);
+    return;
+  }
+  if(sceneTap?.pointer!==pointerId) return;
+  if(!sceneTap.rotating&&Math.hypot(x-sceneTap.x,y-sceneTap.y)<8) return;
+  sceneTap.rotating=true;
+  const dx=x-sceneTap.lastX,dy=y-sceneTap.lastY;
+  if(sceneTap.panning) panReference(dx,dy);
+  else rotateCamera(dx,dy);
+  sceneTap.lastX=x;
+  sceneTap.lastY=y;
+});
+function finishPointer(event) {
+  touches.delete(event.pointerId);
+  if(stroke?.pointer===event.pointerId) {
+    if(stroke.start&&event.type==='pointerup') draw(stroke.start.x,stroke.start.y);
+    endStroke();
+  }
+  if(sceneTap?.pointer!==event.pointerId) return;
+  const tap=sceneTap;
+  sceneTap=null;
+  if(event.type==='pointerup'&&tap.canPlace&&!tap.rotating&&
+    Math.hypot(event.clientX-tap.x,event.clientY-tap.y)<8) placeAt(event.clientX,event.clientY);
+}
+canvas.addEventListener('pointerup',finishPointer);
+canvas.addEventListener('pointercancel',finishPointer);
+canvas.addEventListener('lostpointercapture',finishPointer);
+
+function resize() {
+  const trayRect=ui.tray.getBoundingClientRect();
+  const width=innerWidth;
+  const height=Math.max(120,Math.round(trayRect.top||innerHeight));
+  camera.aspect=width/height;
+  camera.updateProjectionMatrix();
+  renderer.setSize(width,height);
+}
+function reset() {
+  orbit.target.set(0,currentModel.target,0);
+  const distance=currentModel.distance*Math.max(1,.83/camera.aspect);
+  const angle=currentModel===models.get('marshmallow')?[-5.1,2.15,9.0]:currentModel===models.get('moon')?[-3.2,1.32,10]:currentModel===models.get('winter')?[-6.3,2.45,8.4]:[-5.85,3.35,8.35];
+  camera.position.copy(orbit.target).add(new T.Vector3(...angle).multiplyScalar(distance));
+  orbit.update();
+}
+for(const [id,model] of models) model.example=createCompletedModel(model,id);
+ui.tray.hidden=false;
+ui.models.hidden=shopOrder;
+orderButton.hidden=shopOrder;
+document.getElementById('return-shop').hidden=!shopOrder;
+refresh();
+resize();
+reset();
+if(shopOrder){
+  activeOrder=firstOrder;
+  renderOrder();
+}else{
+  showReference(true);
+  openOrderBoard();
+}
+const layoutObserver=new ResizeObserver(resize);
+layoutObserver.observe(ui.tray);
+addEventListener('resize',resize);
+renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera);});
+} catch(error) {
+  document.querySelector('#hint').textContent='הדגם לא נטען. בדקי את החיבור לאינטרנט ואת תמיכת הדפדפן ב־WebGL.';
+  console.error(error);
+}
+</script>
+</html>
