@@ -24,7 +24,7 @@ function isWalkable(x,z){
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }
 
-export function createBakerPlayer({camera,controls,interactions,interactionMarker}){
+export function createBakerPlayer({camera,controls,interactions,interactionMarker,canvas,pickInteraction}){
   const playButton=document.querySelector('#play-violet');
   const playerControls=document.querySelector('#violet-controls');
   const interactButton=document.querySelector('#violet-interact');
@@ -33,10 +33,45 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
   const keys=new Set(),touchDirections=new Map();
   const forward=new T.Vector3(),right=new T.Vector3(),velocity=new T.Vector3(),shift=new T.Vector3();
   let actor,mixer,actions,current,nearby,pending,playing=false;
+  let mousePosition,mouseSelection,nextMousePick=0,lastMousePick=0,mouseDirty=false;
+  const pickedFrom=new T.Vector3(),pickedRotation=new T.Quaternion();
 
-  function updateInteraction(target){
+  function inRange(target,position){
+    return (!target.available||target.available(position))&&
+      Math.hypot(target.x-position.x,target.z-position.z)<=target.range;
+  }
+
+  function getSelection(refresh=false){
+    if(!mousePosition){
+      const target=nearestInteraction(actor.position);
+      return target?{target,slot:Number(drawerPicker.value)}:undefined;
+    }
+    const now=performance.now();
+    const viewChanged=!pickedFrom.equals(camera.position)||!pickedRotation.equals(camera.quaternion);
+    if(refresh||(now>=nextMousePick&&(mouseDirty||viewChanged||now-lastMousePick>=750))){
+      mouseSelection=pickInteraction(...mousePosition);
+      pickedFrom.copy(camera.position);
+      pickedRotation.copy(camera.quaternion);
+      mouseDirty=false;
+      lastMousePick=now;
+      nextMousePick=now+75;
+    }
+    return mouseSelection&&inRange(mouseSelection.target,actor.position)?mouseSelection:undefined;
+  }
+
+  canvas.addEventListener('pointermove',event=>{
+    if(event.pointerType==='touch')return;
+    mousePosition=[event.clientX,event.clientY];
+    mouseDirty=true;
+  });
+  canvas.addEventListener('pointerleave',()=>{mousePosition=mouseSelection=undefined;nextMousePick=0;mouseDirty=true;});
+
+  function updateInteraction(selection){
+    const target=selection?.target;
     interactionMarker.visible=Boolean(target);
-    if(target)target.mark(interactionMarker.position,Number(drawerPicker.value));
+    if(selection?.point)interactionMarker.position.copy(selection.point);
+    else if(target)target.mark(interactionMarker.position,selection.slot);
+    if(target?.drawerPicker&&selection.point)drawerPicker.value=String(selection.slot);
     if(nearby===target)return;
     nearby=target;
     interactButton.hidden=!target;
@@ -58,14 +93,13 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     return best;
   }
 
-  function interact(){
-    if(!playing||pending||shopBook.open)return;
-    const target=nearestInteraction(actor.position);
-    if(!target)return;
+  function interact(selection=getSelection(true)){
+    if(!playing||pending||shopBook.open||!selection||!inRange(selection.target,actor.position))return;
+    const {target,slot}=selection;
     clearInput();
     actor.rotation.y=Math.atan2(target.x-actor.position.x,target.z-actor.position.z);
     animate(target.animation??'Reach',true);
-    pending={target,action:current,drawer:Number(drawerPicker.value),performed:false};
+    pending={target,action:current,drawer:slot,performed:false};
   }
 
   function clearInput(){
@@ -107,7 +141,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     if(playing&&!pending&&!shopBook.open)animate(name);
   }
 
-  interactButton.onclick=interact;
+  interactButton.onclick=()=>interact();
   playButton.onclick=()=>setView(!playing);
   document.querySelector('#reset').onclick=()=>setView(false);
   for(const button of playerControls.querySelectorAll('[data-gesture]')){
@@ -116,6 +150,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
   addEventListener('keydown',event=>{
     if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
     if(event.code==='KeyR'&&nearby?.drawerPicker&&!event.repeat){
+      mousePosition=mouseSelection=undefined;
       drawerPicker.selectedIndex=(drawerPicker.selectedIndex+1)%drawerPicker.options.length;
       return;
     }
@@ -145,6 +180,11 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
   }
 
   return {
+    activatePointer(selection){
+      if(!playing)return false;
+      if(selection)interact(selection);
+      return true;
+    },
     attach(root,clips){
       actor=root;
       mixer=new T.AnimationMixer(root);
@@ -173,7 +213,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
       if(!mixer)return;
       if(playing){
         if(shopBook.open||pending)clearInput();
-        updateInteraction(!shopBook.open&&!pending?nearestInteraction(actor.position):undefined);
+        updateInteraction(!shopBook.open&&!pending?getSelection():undefined);
         let x=0,z=0;
         for(const key of new Set([...keys,...touchDirections.values()])){
           if(!directions[key])continue;

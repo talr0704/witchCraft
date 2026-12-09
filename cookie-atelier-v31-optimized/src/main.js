@@ -1,4 +1,4 @@
-import {createBakerPlayer} from './baker-player.js?v=interaction-marker-1';
+import {createBakerPlayer} from './baker-player.js?v=mouse-target-1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -230,32 +230,33 @@ interactionMarker.visible=false;
 scene.add(interactionMarker);
 const markerTransform=new T.Matrix4();
 const interactions=[
-  {label:'פתיחת ספר ההזמנות',x:bookTableDestination.x,z:-bookTableDestination.y,range:1.22,animation:'Bow',
+  {id:'book',label:'פתיחת ספר ההזמנות',x:bookTableDestination.x,z:-bookTableDestination.y,range:1.22,animation:'Bow',
     mark:point=>point.set(bookTableDestination.x,1.54,-bookTableDestination.y),
     available:()=>batches.some(batch=>batch.asset.group===104),activate:openOrderBook},
-  {label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
+  {id:'entrance',label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
     mark:point=>point.set(-2.42,1.10,-2.61).applyMatrix4(doorSwing),
     available:()=>batches.some(batch=>batch.asset.group===105)},
-  {label:'כיפת הבית לדוגמה',x:-2.60,z:1.65,range:1.13,
+  {id:'fixture-0',label:'כיפת הבית לדוגמה',x:-2.60,z:1.65,range:1.13,
     mark:point=>point.set(-2.60,1.55+.69*fixtureMotion[0].amount,1.65),
     available:()=>fixtureMotion[0].items.length>0,activate:()=>toggleFixture(fixtureMotion[0])},
-  {label:'פתיחה או סגירה של מגירה',x:1.15,z:-.59,range:.91,drawerPicker:true,
+  {id:'counter-drawer',label:'פתיחה או סגירה של מגירה',x:1.15,z:-.59,range:.91,drawerPicker:true,
     mark:(point,slot)=>point.set(1.15,.46+.29*slot,-1.49+counterForwardShift+counterDrawers[slot].offset),
     available:position=>position.z>=-.55&&counterDrawers.some(drawer=>drawer.items.length),activate:toggleCounterDrawer},
   ...[-1.07,-.01].map((x,index)=>({
-    label:['דלת הארונית השמאלית','דלת הארונית הימנית'][index],x,z:-.67,range:.82,
+    id:'fixture-'+(index+1),label:['דלת הארונית השמאלית','דלת הארונית הימנית'][index],x,z:-.67,range:.82,
     mark:point=>point.set(index===0?-.67:-.41,.71,-1.50+counterForwardShift)
       .applyMatrix4(fixtureMotion[index+1].transform(markerTransform,fixtureMotion[index+1].amount)),
     available:position=>position.z>=-.55&&fixtureMotion[index+1].items.length>0,
     activate:()=>toggleFixture(fixtureMotion[index+1])
   })),
   ...drawers.map((drawer,index)=>({
-    label:'מגירת המדפים '+(index+1),x:3.13,z:drawer.position.z,range:.75,
+    id:drawer.name,label:'מגירת המדפים '+(index+1),x:3.13,z:drawer.position.z,range:.75,
     mark:point=>point.set(3.07+drawer.position.x-drawer.userData.closedX,.38,drawer.position.z),
     activate:()=>toggleShelfDrawer(drawer)
   }))
 ];
-const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker});
+const targetsById=new Map(interactions.map(target=>[target.id,target]));
+const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker,canvas:renderer.domElement,pickInteraction});
 function setRenderProfile(profile){const visual=profile==='visual';renderer.setPixelRatio(visual?Math.min(devicePixelRatio,1.35):.65);renderer.shadowMap.enabled=visual;for(const b of batches){b.inst.castShadow=visual&&b.instances<4;b.inst.receiveShadow=visual&&b.instances<4}}
 document.querySelector('#renderProfile').onchange=e=>setRenderProfile(e.target.value);setRenderProfile('performance');
 function openOrderBook(){
@@ -286,13 +287,58 @@ function toggleEntrance(){
 // non-uniform scale, so a global-world rotation separates the panel visually.
 const doorLeafParts=new Set(Array.from({length:52},(_,i)=>`group105-prototype${40+i}`));
 let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3,.06,-2.84),new T.Quaternion(),new T.Vector3(1.23,1.19,1.12)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
-function updateDoor(){doorAngle=T.MathUtils.lerp(doorAngle,doorOpen?-Math.PI/2:0,.12);doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of batches){if(!doorLeafParts.has(batch.asset.id))continue;if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorSwing.clone().multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true}}
+function updateDoor(){doorAngle=T.MathUtils.lerp(doorAngle,doorOpen?-Math.PI/2:0,.12);doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of batches){if(!doorLeafParts.has(batch.asset.id))continue;if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorSwing.clone().multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true;batch.inst.boundingSphere=null}}
 setInterval(updateDoor,16);
-renderer.domElement.addEventListener('pointerdown',e=>pointerStart=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const mouse=new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),ray=new T.Raycaster();ray.setFromCamera(mouse,camera);const first=ray.intersectObjects(interactive.children,true)[0];if(first){let node=first.object;while(node&&!/^drawer_0[123]_ROOT$/i.test(node.name))node=node.parent;if(node){toggleShelfDrawer(node);return}}const hit=ray.intersectObjects(world.children,false)[0],batch=hit?.object.userData.batch;if(!batch)return;if(batch.asset.group===104){openOrderBook();return}const fixture=batch.fixtureParts?.[hit.instanceId];if(fixture){toggleFixture(fixture);return}let slot=-1;for(let i=0;i<counterDrawers.length;i++)if(counterDrawers[i].items.some(item=>item.batch===batch&&item.index===hit.instanceId))slot=i;if(slot<0&&batch.asset.group===103){const m=new T.Matrix4();batch.inst.getMatrixAt(hit.instanceId,m);const p=new T.Vector3().setFromMatrixPosition(m);if(p.x>.5&&p.x<1.8&&p.z>-2.0+counterForwardShift-.32&&p.z<-1.25+counterForwardShift-.32&&p.y>.4&&p.y<1.55)slot=Math.max(0,Math.min(2,Math.round((p.y-.68)/.29)))}if(slot>=0)toggleCounterDrawer(slot)});
-const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));doorClickTarget.name='door_click_target';doorClickTarget.position.copy(entranceCenter);interactive.add(doorClickTarget);
-// Keep the entrance clickable while its leaf moves. A fixture in front of
-// the doorway takes priority over the fixed entrance target.
-renderer.domElement.addEventListener('pointerup',e=>{if(!pointerStart||Math.hypot(e.clientX-pointerStart[0],e.clientY-pointerStart[1])>5)return;const ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1),camera);const entranceHit=ray.intersectObject(doorClickTarget,false)[0];if(!entranceHit)return;const foreground=ray.intersectObjects(world.children,false)[0];if(foreground?.distance<entranceHit.distance&&(foreground.object.userData.batch?.fixtureParts?.[foreground.instanceId]||foreground.object.userData.batch?.asset.group===104))return;toggleEntrance();pointerStart=null},true);
+const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+doorClickTarget.position.copy(entranceCenter);
+interactive.add(doorClickTarget);
+
+const interactionRay=new T.Raycaster(),interactionPointer=new T.Vector2();
+function pickInteraction(clientX,clientY,{overview=false}={}){
+  const area=renderer.domElement.getBoundingClientRect();
+  interactionPointer.set((clientX-area.left)/area.width*2-1,1-(clientY-area.top)/area.height*2);
+  camera.updateMatrixWorld();
+  interactionRay.setFromCamera(interactionPointer,camera);
+
+  const worldHit=interactionRay.intersectObjects(world.children,false)[0];
+  const cabinetHit=interactionRay.intersectObjects(interactive.children,true)
+    .find(hit=>hit.object!==doorClickTarget);
+  const frontHit=cabinetHit&&(!worldHit||cabinetHit.distance<worldHit.distance)?cabinetHit:worldHit;
+  if(!frontHit)return;
+
+  let id,slot;
+  const batch=frontHit.object.userData.batch;
+  if(frontHit===cabinetHit){
+    let node=frontHit.object;
+    while(node&&!targetsById.has(node.name))node=node.parent;
+    id=node?.name;
+  }else if(batch){
+    const fixture=batch.fixtureParts?.[frontHit.instanceId];
+    if(fixture)id='fixture-'+fixtureMotion.indexOf(fixture);
+    else if(batch.asset.group===104)id='book';
+    else if(batch.asset.group===105&&doorLeafParts.has(batch.asset.id))id='entrance';
+    else if(batch.asset.group===103){
+      slot=counterDrawers.findIndex(drawer=>drawer.items.some(item=>
+        item.batch===batch&&item.index===frontHit.instanceId));
+      if(slot>=0)id='counter-drawer';
+    }
+  }
+  if(!id&&overview&&interactionRay.intersectObject(doorClickTarget,false)[0]?.distance<=frontHit.distance+.2){
+    id='entrance';
+  }
+  const target=targetsById.get(id);
+  if(target)return {target,slot,point:frontHit.point.addScaledVector(interactionRay.ray.direction,-.045)};
+}
+
+renderer.domElement.addEventListener('pointerdown',event=>pointerStart=[event.clientX,event.clientY]);
+renderer.domElement.addEventListener('pointerup',event=>{
+  if(!pointerStart||Math.hypot(event.clientX-pointerStart[0],event.clientY-pointerStart[1])>5)return;
+  pointerStart=null;
+  const selection=pickInteraction(event.clientX,event.clientY);
+  if(bakerPlayer.activatePointer(selection))return;
+  const overviewSelection=selection??pickInteraction(event.clientX,event.clientY,{overview:true});
+  if(overviewSelection)overviewSelection.target.activate(overviewSelection.slot);
+});
 async function loadBaker(){
   try{
     const {scene:baker,animations}=await loader.loadAsync('../optimized-assets/characters/violet-player.glb');
@@ -317,4 +363,4 @@ async function loadBaker(){
 }
 loadBaker();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
