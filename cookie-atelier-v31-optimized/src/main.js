@@ -119,16 +119,17 @@ function addCabinetShelfProps(cabinet){
   const matte=new T.MeshStandardMaterial({roughness:.65});
   const glaze=new T.MeshStandardMaterial({roughness:.28});
   const batches=new Map();
-  const disc=new T.CylinderGeometry(1,1,1,12);
-  const frosting=new T.SphereGeometry(1,12,8);
+  const disc=new T.CylinderGeometry(1,1,1,8);
+  const frosting=new T.SphereGeometry(1,8,5);
   const label=new T.BoxGeometry(1,1,1);
   const bottle=new T.LatheGeometry([
-    [0,0],[.067,0],[.086,.025],[.091,.088],[.083,.131],
-    [.043,.167],[.031,.174],[.031,.211],[.043,.214],[.043,.228],[0,.228]
-  ].map(([x,y])=>new T.Vector2(x,y)),12);
-  const place=(geometry,material,color,x,y,z,sx=1,sy=1,sz=1)=>{
+    [0,0],[.072,0],[.09,.041],[.087,.114],[.035,.167],[.033,.221],[0,.221]
+  ].map(([radius,height])=>new T.Vector2(radius,height)),8);
+  const tilt=new T.Matrix4();
+  const place=(geometry,material,color,x,y,z,sx,sy,sz,angle=0)=>{
     if(!batches.has(geometry))batches.set(geometry,{material,items:[]});
-    batches.get(geometry).items.push({color,matrix:new T.Matrix4().makeScale(sx,sy,sz).setPosition(x,y,z)});
+    const matrix=new T.Matrix4().makeRotationX(angle).multiply(tilt.makeScale(sx,sy,sz)).setPosition(x,y,z);
+    batches.get(geometry).items.push({color,matrix});
   };
 
   cabinet.updateMatrixWorld(true);
@@ -142,32 +143,53 @@ function addCabinetShelfProps(cabinet){
   };
   const bays=[-.49,.05,.59];
   const display=[
-    ['potion','cookies','potion'],
-    ['cake','potion','cake'],
-    ['potion','cake','cookies']
+    ['potion','gift','potion'],
+    ['cake','potion','gift'],
+    ['potion','tiered cake','cake']
   ];
-  const colors=[0xb84983,0xd88138,0x3eaa9a];
+  const ivory=0xffeac4,gold=0xe7b05e,cocoa=0x975035;
+  const colors=[0xa83c70,0xc15e38,0x318e87,0x734da0];
   display.forEach((items,level)=>items.forEach((type,bay)=>{
     const z=bays[bay],y=shelfHeight(level,z);
     if(y===undefined)return;
-    const color=colors[(level+bay)%colors.length];
+    const color=colors[(level*2+bay)%colors.length];
+    const box=(tint,dx,height,dz,sx,sy,sz,angle=0)=>
+      place(label,matte,tint,x+dx,y+height,z+dz,sx,sy,sz,angle);
+    const round=(tint,dx,height,dz,radius,depth)=>
+      place(disc,matte,tint,x+dx,y+height,z+dz,radius,depth,radius);
+
     if(type==='potion'){
-      place(bottle,glaze,color,x,y,z);
-      place(disc,matte,0xb97947,x,y+.236,z,.031,.026,.031);
-      place(label,matte,0xffe8b9,x-.089,y+.087,z,.009,.046,.059);
-    }else if(type==='cake'){
-      place(disc,matte,0xffebcb,x,y+.008,z,.123,.016,.123);
-      place(disc,matte,0xbf7a48,x,y+.056,z,.094,.08,.094);
-      place(disc,matte,0xffdaaa,x,y+.058,z,.097,.014,.097);
-      place(frosting,glaze,color,x,y+.097,z,.096,.046,.096);
-      place(frosting,glaze,0xa32850,x-.014,y+.148,z,.021,.02,.021);
-    }else{
-      place(disc,matte,0xffebcb,x,y+.008,z,.117,.016,.117);
-      for(let i=0;i<3;i++){
-        place(disc,matte,i===1?0xc58640:0xeab366,x+i*.013,y+.03+i*.026,z-i*.018,.076,.026,.076);
+      const tall=bay===1||level===2;
+      const width=tall?.82:1.12, height=tall?1.11:.88;
+      place(bottle,glaze,color,x,y,z,width,height,width);
+      round(gold,0,.192*height,0,.037*width,.018);
+      round(cocoa,0,.227*height,0,.029*width,.029);
+      box(ivory,-.084*width,.092*height,0,.012,.058,.079);
+      box(color,-.091*width,.096*height,0,.007,.026,.026,Math.PI/4);
+    }else if(type==='gift'){
+      box(color,0,.051,0,.18,.102,.188);
+      box(color,0,.109,0,.192,.023,.20);
+      box(gold,0,.122,0,.192,.007,.03);
+      box(gold,-.094,.052,0,.009,.105,.03);
+      for(const side of [-1,1]){
+        place(frosting,glaze,ivory,x,y+.138,z+side*.026,.025,.016,.027,side*.34);
       }
-      for(const [dx,dz] of [[-.025,.02],[.023,-.015],[.044,-.047]]){
-        place(frosting,glaze,0x77402e,x+dx,y+.096,z+dz,.012,.006,.012);
+      box(ivory,-.096,.066,.048,.008,.039,.039,Math.PI/4);
+    }else{
+      round(ivory,0,.008,0,.126,.016);
+      round(cocoa,0,.052,0,.104,.072);
+      round(ivory,0,.071,0,.106,.015);
+      round(color,0,.102,0,.106,.035);
+      const tiered=type==='tiered cake';
+      if(tiered){
+        round(ivory,0,.141,0,.069,.047);
+        round(color,0,.169,0,.071,.016);
+      }
+      const top=tiered?.177:.12;
+      place(frosting,glaze,ivory,x,y+top+.006,z,.044,.019,.044);
+      place(frosting,glaze,0xae3150,x,y+top+.022,z,.018,.019,.018);
+      for(const offset of [-.065,0,.065]){
+        box(gold,-.095,.102,offset,.018,.014,.014,Math.PI/4);
       }
     }
   }));
