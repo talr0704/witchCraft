@@ -1,25 +1,31 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cookie Atelier V31 Optimized</title><link rel="stylesheet" href="./src/order-book.css?v=book-trim-1"><style>body{margin:0;background:#927568;font:14px Georgia;color:#572d43}canvas{display:block}#ui{position:fixed;z-index:2;left:16px;top:16px;background:#fff4e7e8;padding:12px;border-radius:13px;border:1px solid #a67b79}button,select{font:inherit;margin:5px 4px 0 0;border:1px solid #a67b79;background:#fffaf4;border-radius:8px;padding:5px}pre{margin:7px 0 0;font:12px monospace}[hidden]{display:none!important}#shop-coins{margin-inline-start:.4rem}
-#violet-controls{position:fixed;z-index:2;bottom:max(12px,env(safe-area-inset-bottom));right:12px;background:#fff4e7ec;border:1px solid #a67b79;border-radius:13px;padding:8px;font:14px system-ui}
-#violet-controls p{margin:0 0 4px}
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cookie Atelier V31 Optimized</title><link rel="stylesheet" href="./src/order-book.css?v=book-trim-1"><style>
+body{margin:0;background:#927568;font:14px Heebo,system-ui,sans-serif;color:#572d43}
+canvas{display:block;touch-action:none}
+[hidden]{display:none!important}
+#shop-loading{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:2;color:#fff6e5;background:#542e4790;padding:.6em 1em;border-radius:18px}
+#violet-controls{position:fixed;z-index:2;inset:auto max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) auto;display:grid;gap:8px;justify-items:end;pointer-events:none}
+#violet-actions{display:flex;gap:6px;align-items:center}
+#violet-controls button,#violet-controls select{pointer-events:auto;font:700 14px Heebo,system-ui,sans-serif;color:#fae5c1;background:#64394cea;border:1px solid #d6a577;border-radius:16px;padding:6px 11px;touch-action:none}
+#violet-controls button:focus-visible,#violet-controls select:focus-visible{outline:2px solid #ffe2a7;outline-offset:3px}
 #violet-pad{display:none;direction:ltr;grid-template-columns:repeat(3,42px);gap:3px}
-#violet-pad button{margin:0;height:42px;touch-action:none}
+#violet-pad button{height:42px;padding:0}
 #violet-pad button:first-child{grid-column:2}
 #violet-pad button:nth-child(2){grid-column:1}
-@media(pointer:coarse){#violet-pad{display:grid}#violet-key-help{display:none}}
-</style><div id="ui"><b>Cookie Atelier V31 — Optimized</b><br><label>Quality <select id="quality"><option value="medium">Medium</option><option value="low" selected>Low (fallback Medium)</option></select></label><label> Render <select id="renderProfile"><option value="performance" selected>Performance</option><option value="visual">Visual + shadows</option></select></label><button id="reset">Reset view</button><button id="play-violet" type="button" lang="he" aria-pressed="false" disabled>שחקי בתור ויולט</button><br><button id="open-shop-orders" lang="he">ספר הזמנות</button><span id="shop-coins" dir="rtl" lang="he" aria-live="polite"></span><pre id="stats">Loading candidates…</pre></div><section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
-<p id="violet-key-help">חצים או WASD לתנועה<br>רווח להפעלת הפריט המסומן · R לבחירת מגירה<br>E לנפנוף · Q לקידה · F לחגיגה</p>
+@media(pointer:coarse){#violet-pad{display:grid}#violet-shortcut{display:none}}
+#violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
+#shop-coins{font-weight:800;color:#783f43}
+</style>
+<p id="shop-loading" dir="rtl" role="status">החנות נפתחת…</p>
+<section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
 <div id="violet-pad">
 <button type="button" data-direction="ArrowUp" aria-label="קדימה">↑</button>
 <button type="button" data-direction="ArrowLeft" aria-label="שמאלה">←</button>
 <button type="button" data-direction="ArrowDown" aria-label="אחורה">↓</button>
 <button type="button" data-direction="ArrowRight" aria-label="ימינה">→</button>
 </div>
-<button type="button" id="violet-wave" data-gesture="Wave">נפנוף</button>
-<button type="button" data-gesture="Bow">קידה</button>
-<button type="button" data-gesture="Cheer">חגיגה</button>
-<div><select id="violet-drawer" aria-label="בחירת מגירה" hidden>
+<div id="violet-actions"><select id="violet-drawer" aria-label="בחירת מגירה" hidden>
 <option value="0">מגירה תחתונה</option><option value="1">מגירה אמצעית</option><option value="2">מגירה עליונה</option>
-</select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden></button></div>
+</select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><span id="violet-shortcut" aria-hidden="true">· רווח</span></button></div>
 </section>
 <dialog id="shop-orders" dir="rtl" lang="he" aria-label="ספר ההזמנות">
 <div class="book-spread">
@@ -35,6 +41,7 @@
   <article class="book-copy" aria-labelledby="shop-customer">
     <h2 id="shop-customer"></h2>
     <h3 id="shop-house"></h3>
+    <p id="shop-coins" aria-live="polite"></p>
     <blockquote id="shop-order-note"></blockquote>
     <p id="shop-description"></p>
     <p class="book-label">להשלמת ההזמנה בסדנה</p>
@@ -45,5 +52,5 @@
 </div>
   <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
 </dialog>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./src/shop-orders.js?v=book-trim-1"></script><script type="module" src="./src/main.js?v=violet-space-interaction-1"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./src/main.js?v=violet-default-1"></script>
 

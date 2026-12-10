@@ -3,7 +3,6 @@ import {shopCatalog,shopRequirements} from './shop-catalog.js';
 
 const book=document.querySelector('#shop-orders');
 const balance=document.querySelector('#shop-coins');
-const bookButton=document.querySelector('#open-shop-orders');
 const portrait=document.querySelector('#shop-order-portrait');
 const feedback=document.querySelector('#shop-order-feedback');
 const build=document.querySelector('#build-shop-order');
@@ -13,6 +12,7 @@ const requirements=document.querySelector('#shop-requirements');
 const returnUrl=new URL(location.href);
 const returned=returnUrl.searchParams.get('delivery');
 let index=Math.max(0,shopCatalog.findIndex(order=>order.id===returned));
+let celebrationPending=false;
 
 function refreshBook(){
   const delivered=readDelivered();
@@ -44,7 +44,7 @@ function refreshBook(){
   build.textContent='קבלי הזמנה · '+order.reward+' מטבעות';
 }
 
-function openBook(){
+export function openBook(){
   if(!book.open)book.showModal();
   refreshBook();
 }
@@ -60,7 +60,6 @@ function turnPage(step){
 
 previous.onclick=()=>turnPage(-1);
 next.onclick=()=>turnPage(1);
-bookButton.addEventListener('click',openBook);
 addEventListener('pageshow',refreshBook);
 addEventListener('storage',event=>{
   if(event.key===saveKey||event.key===null)refreshBook();
@@ -70,5 +69,14 @@ refreshBook();
 if(returned){
   returnUrl.searchParams.delete('delivery');
   history.replaceState(history.state,'',returnUrl);
-  if(readDelivered().has(returned))openBook();
+  if(readDelivered().has(returned)){
+    celebrationPending=true;
+    openBook();
+  }
+}
+
+export function consumeDeliveryCelebration(){
+  if(!celebrationPending||book.open)return false;
+  celebrationPending=false;
+  return true;
 }

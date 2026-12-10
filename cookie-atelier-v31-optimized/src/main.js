@@ -1,4 +1,5 @@
-import {createBakerPlayer} from './baker-player.js?v=space-interaction-1';
+import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
+import {createBakerPlayer} from './baker-player.js?v=default-player-1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -8,7 +9,8 @@ const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPre
 scene.background=new T.Color('#927568');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
 const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
 const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);camera.position.set(-10,8,13);controls.target.set(0,1.8,0);controls.enableDamping=true;
-let manifest,lowIndex,quality='low',queue=[],loaded=0,failed=0,active=0,assetTriangles=0,lastAction='none',frames=0,last=performance.now(),worldRevision=0;const batches=[];
+const quality='medium';
+let manifest,lowIndex,queue=[],loaded=0,failed=0,active=0,worldRevision=0;const batches=[];
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
 // from family-103's captured hierarchy to optimized prototype + instance IDs.
@@ -106,10 +108,10 @@ function updateFixtures(dt){
     }
   }
 }
-async function loadOne(a){const revision=worldRevision;const selected=quality==='low'&&lowIndex.low[a.id];const url='../'+(selected||a.candidate_glb);try{const gltf=await loader.loadAsync(url);let mesh;gltf.scene.traverse(x=>{if(!mesh&&x.isMesh)mesh=x});if(!mesh)throw Error('missing mesh');if(revision!==worldRevision){mesh.geometry.dispose();(Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(disposeMaterial);return}const inst=new T.InstancedMesh(mesh.geometry,mesh.material,a.placement_matrices.length),batch={inst,at:position(a),instances:a.instances,asset:a};inst.userData.batch=batch;a.placement_matrices.forEach((p,i)=>{const base=matrix(p);inst.setMatrixAt(i,base);registerCounterDrawer(batch,i,base);registerFixturePart(batch,i,base)});inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=true;inst.castShadow=false;inst.receiveShadow=false;world.add(inst);assetTriangles+=(mesh.geometry.index?mesh.geometry.index.count/3:mesh.geometry.attributes.position.count/3)*a.placement_matrices.length;batches.push(batch);loaded++}catch(err){if(revision===worldRevision){failed++;console.warn('Skipped',a.id,err)}}finally{if(revision===worldRevision){active--;pump()}}}
+async function loadOne(a){const revision=worldRevision;const selected=quality==='low'&&lowIndex.low[a.id];const url='../'+(selected||a.candidate_glb);try{const gltf=await loader.loadAsync(url);let mesh;gltf.scene.traverse(x=>{if(!mesh&&x.isMesh)mesh=x});if(!mesh)throw Error('missing mesh');if(revision!==worldRevision){mesh.geometry.dispose();(Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(disposeMaterial);return}const inst=new T.InstancedMesh(mesh.geometry,mesh.material,a.placement_matrices.length),batch={inst,at:position(a),instances:a.instances,asset:a};inst.userData.batch=batch;a.placement_matrices.forEach((p,i)=>{const base=matrix(p);inst.setMatrixAt(i,base);registerCounterDrawer(batch,i,base);registerFixturePart(batch,i,base)});inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=true;inst.castShadow=false;inst.receiveShadow=false;world.add(inst);batches.push(batch);loaded++}catch(err){if(revision===worldRevision){failed++;console.warn('Skipped',a.id,err)}}finally{if(revision===worldRevision){active--;pump()}}}
 function pump(){while(active<3&&queue.length){active++;loadOne(queue.shift())}}
-function resetWorld(){worldRevision++;disposeWorld();for(const motion of fixtureMotion)motion.items.length=0;for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=assetTriangles=0;queue=manifest.assets.map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
-[manifest,lowIndex]=await Promise.all([fetch('../optimized-assets/candidate-asset-manifest.json',{cache:'no-store'}).then(r=>r.json()),fetch('../optimized-assets/runtime-low-index.json',{cache:'no-store'}).then(r=>r.json())]);advanceSupportColumns();arrangeShop();resetWorld();
+function resetWorld(){worldRevision++;disposeWorld();for(const motion of fixtureMotion)motion.items.length=0;for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=0;queue=manifest.assets.map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
+[manifest,lowIndex]=await Promise.all([fetch('../optimized-assets/candidate-asset-manifest.json',{cache:'no-store'}).then(r=>r.json()),quality==='low'?fetch('../optimized-assets/runtime-low-index.json',{cache:'no-store'}).then(r=>r.json()):null]);advanceSupportColumns();arrangeShop();resetWorld();
 // The cabinet is intentionally loaded once from the approved Medium asset, not
 // duplicated through the captured environment candidates. Its three exported
 // drawer roots keep their independent local pivots and click interaction.
@@ -207,7 +209,7 @@ function addCabinetShelfProps(cabinet){
   cabinet.add(props);
 }
 try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
-document.querySelector('#quality').value='low';document.querySelector('#quality').onchange=e=>{quality=e.target.value;resetWorld()};const moveClock=new T.Clock();
+const moveClock=new T.Clock();
 // A single depth-tested sprite follows the current target, including moving parts.
 const markerCanvas=document.createElement('canvas');
 markerCanvas.width=markerCanvas.height=64;
@@ -232,7 +234,7 @@ const markerTransform=new T.Matrix4();
 const interactions=[
   {id:'book',label:'פתיחת ספר ההזמנות',x:bookTableDestination.x,z:-bookTableDestination.y,range:1.22,animation:'Bow',
     mark:point=>point.set(bookTableDestination.x,1.54,-bookTableDestination.y),
-    available:()=>batches.some(batch=>batch.asset.group===104),activate:openOrderBook},
+    available:()=>batches.some(batch=>batch.asset.group===104),activate:openBook},
   {id:'entrance',label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
     mark:point=>point.set(-2.42,1.10,-2.61).applyMatrix4(doorSwing),
     available:()=>batches.some(batch=>batch.asset.group===105)},
@@ -256,29 +258,21 @@ const interactions=[
   }))
 ];
 const targetsById=new Map(interactions.map(target=>[target.id,target]));
-const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker,canvas:renderer.domElement,pickInteraction});
-function setRenderProfile(profile){const visual=profile==='visual';renderer.setPixelRatio(visual?Math.min(devicePixelRatio,1.35):.65);renderer.shadowMap.enabled=visual;for(const b of batches){b.inst.castShadow=visual&&b.instances<4;b.inst.receiveShadow=visual&&b.instances<4}}
-document.querySelector('#renderProfile').onchange=e=>setRenderProfile(e.target.value);setRenderProfile('performance');
-function openOrderBook(){
-  document.querySelector('#open-shop-orders').click();
-}
+const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker,canvas:renderer.domElement,pickInteraction,consumeDeliveryCelebration});
+renderer.setPixelRatio(.65);
 function toggleShelfDrawer(drawer){
   drawer.userData.open=!drawer.userData.open;
-  lastAction=`cabinet drawer ${drawer.userData.open?'open':'closed'}`;
 }
 function toggleCounterDrawer(slot){
   const drawer=counterDrawers[slot];
   if(!drawer?.items.length)return;
   drawer.open=!drawer.open;
-  lastAction=`counter drawer ${slot+1} ${drawer.open?'open':'closed'}`;
 }
 function toggleFixture(fixture){
   fixture.open=!fixture.open;
-  lastAction=`${fixture.name} ${fixture.open?'open':'closed'}`;
 }
 function toggleEntrance(){
   doorOpen=!doorOpen;
-  lastAction=`door ${doorOpen?'open':'closed'}`;
 }
 // Group 105 contains both the doorway and the leaf.  Only prototypes 40–91
 // descend from the original leaf pivot; 0–39 are the fixed frame/transom.
@@ -289,20 +283,15 @@ const doorLeafParts=new Set(Array.from({length:52},(_,i)=>`group105-prototype${4
 let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3,.06,-2.84),new T.Quaternion(),new T.Vector3(1.23,1.19,1.12)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
 function updateDoor(){doorAngle=T.MathUtils.lerp(doorAngle,doorOpen?-Math.PI/2:0,.12);doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of batches){if(!doorLeafParts.has(batch.asset.id))continue;if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorSwing.clone().multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true;batch.inst.boundingSphere=null}}
 setInterval(updateDoor,16);
-const doorClickTarget=new T.Mesh(new T.BoxGeometry(1.72,2.82,.18),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
-doorClickTarget.position.copy(entranceCenter);
-interactive.add(doorClickTarget);
-
 const interactionRay=new T.Raycaster(),interactionPointer=new T.Vector2();
-function pickInteraction(clientX,clientY,{overview=false}={}){
+function pickInteraction(clientX,clientY){
   const area=renderer.domElement.getBoundingClientRect();
   interactionPointer.set((clientX-area.left)/area.width*2-1,1-(clientY-area.top)/area.height*2);
   camera.updateMatrixWorld();
   interactionRay.setFromCamera(interactionPointer,camera);
 
   const worldHit=interactionRay.intersectObjects(world.children,false)[0];
-  const cabinetHit=interactionRay.intersectObjects(interactive.children,true)
-    .find(hit=>hit.object!==doorClickTarget);
+  const cabinetHit=interactionRay.intersectObjects(interactive.children,true)[0];
   const frontHit=cabinetHit&&(!worldHit||cabinetHit.distance<worldHit.distance)?cabinetHit:worldHit;
   if(!frontHit)return;
 
@@ -323,9 +312,6 @@ function pickInteraction(clientX,clientY,{overview=false}={}){
       if(slot>=0)id='counter-drawer';
     }
   }
-  if(!id&&overview&&interactionRay.intersectObject(doorClickTarget,false)[0]?.distance<=frontHit.distance+.2){
-    id='entrance';
-  }
   const target=targetsById.get(id);
   if(target)return {target,slot,point:frontHit.point.addScaledVector(interactionRay.ray.direction,-.045)};
 }
@@ -334,10 +320,7 @@ renderer.domElement.addEventListener('pointerdown',event=>pointerStart=[event.cl
 renderer.domElement.addEventListener('pointerup',event=>{
   if(!pointerStart||Math.hypot(event.clientX-pointerStart[0],event.clientY-pointerStart[1])>5)return;
   pointerStart=null;
-  const selection=pickInteraction(event.clientX,event.clientY);
-  if(bakerPlayer.activatePointer(selection))return;
-  const overviewSelection=selection??pickInteraction(event.clientX,event.clientY,{overview:true});
-  if(overviewSelection)overviewSelection.target.activate(overviewSelection.slot);
+  bakerPlayer.activatePointer(pickInteraction(event.clientX,event.clientY));
 });
 async function loadBaker(){
   try{
@@ -357,10 +340,12 @@ async function loadBaker(){
     actor.add(baker);
     bakerPlayer.attach(actor,animations);
     scene.add(actor);
+    document.querySelector("#shop-loading").hidden=true;
   }catch(error){
     console.warn('Baker failed to load',error);
+    document.querySelector('#shop-loading').textContent='ויולט לא נטענה. אפשר לנסות לרענן את המשחק.';
   }
 }
 loadBaker();
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera);frames++;if(performance.now()-last>500){const fps=frames*1000/(performance.now()-last);frames=0;last=performance.now();document.querySelector('#stats').textContent=`${quality} streaming\nFPS ${fps.toFixed(1)} · ${(1000/fps).toFixed(1)} ms\nloaded ${loaded}/${manifest.assets.length} · skipped ${failed}\ndraw calls ${renderer.info.render.calls}\ntriangles ${renderer.info.render.triangles}\nasset triangles ${Math.round(assetTriangles)}\ntextures ${renderer.info.memory.textures}\ndrawers ${drawers.length} + counter ${counterDrawers.map(d=>d.items.length).join('/')} · ${lastAction}`}});
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera)});

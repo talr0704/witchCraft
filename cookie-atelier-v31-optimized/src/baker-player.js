@@ -16,7 +16,6 @@ const obstacles=[
   [3.07,3.78,-.91,1.05] // tall cabinet
 ];
 const radius=.18;
-const gestureKeys={KeyE:'Wave',KeyQ:'Bow',KeyF:'Cheer'};
 
 function isWalkable(x,z){
   return x>=-3.47&&x<=3.45&&z>=-2.48&&z<=2.95&&
@@ -24,15 +23,15 @@ function isWalkable(x,z){
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }
 
-export function createBakerPlayer({camera,controls,interactions,interactionMarker,canvas,pickInteraction}){
-  const playButton=document.querySelector('#play-violet');
+export function createBakerPlayer({camera,controls,interactions,interactionMarker,canvas,pickInteraction,consumeDeliveryCelebration}){
   const playerControls=document.querySelector('#violet-controls');
   const interactButton=document.querySelector('#violet-interact');
+  const actionLabel=document.querySelector('#violet-action-label');
   const drawerPicker=document.querySelector('#violet-drawer');
   const shopBook=document.querySelector('#shop-orders');
   const keys=new Set(),touchDirections=new Map();
   const forward=new T.Vector3(),right=new T.Vector3(),velocity=new T.Vector3(),shift=new T.Vector3();
-  let actor,mixer,actions,current,nearby,pending,playing=false;
+  let actor,mixer,actions,current,nearby,pending;
   let mousePosition,mouseSelection,nextMousePick=0,lastMousePick=0,mouseDirty=false;
   const pickedFrom=new T.Vector3(),pickedRotation=new T.Quaternion();
 
@@ -79,7 +78,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     nearby=target;
     interactButton.hidden=!target;
     drawerPicker.hidden=!target?.drawerPicker;
-    if(target)interactButton.textContent=target.label;
+    if(target)actionLabel.textContent=target.label;
   }
 
   function nearestInteraction(position){
@@ -96,8 +95,10 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     return best;
   }
 
-  function interact(selection=getSelection(true)){
-    if(!playing||pending||shopBook.open||!selection||!inRange(selection.target,actor.position))return;
+  function interact(selection){
+    if(!actor||pending||shopBook.open)return;
+    selection??=getSelection(true);
+    if(!selection||!inRange(selection.target,actor.position))return;
     const {target,slot}=selection;
     clearInput();
     actor.rotation.y=Math.atan2(target.x-actor.position.x,target.z-actor.position.z);
@@ -118,40 +119,9 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     current=next;
   }
 
-  function setView(enabled){
-    playing=enabled;
-    pending=null;
-    updateInteraction(undefined);
-    clearInput();
-    playButton.setAttribute('aria-pressed',String(playing));
-    playButton.textContent=playing?'מבט על החנות':'שחקי בתור ויולט';
-    playerControls.hidden=!playing;
-    camera.fov=39;
-    camera.updateProjectionMatrix();
-    controls.enablePan=!playing;
-    if(playing){
-      controls.target.copy(actor.position).y+=1.12;
-      camera.position.copy(controls.target).add(new T.Vector3(-2.25,2.65,3.55));
-    }else{
-      if(actor)animate('Idle');
-      controls.target.set(0,1.8,0);
-      camera.position.set(-10,8,13);
-    }
-    controls.update();
-  }
-
-  function gesture(name){
-    if(playing&&!pending&&!shopBook.open)animate(name);
-  }
-
   interactButton.onclick=()=>interact();
-  playButton.onclick=()=>setView(!playing);
-  document.querySelector('#reset').onclick=()=>setView(false);
-  for(const button of playerControls.querySelectorAll('[data-gesture]')){
-    button.onclick=()=>gesture(button.dataset.gesture);
-  }
   addEventListener('keydown',event=>{
-    if(!playing||document.querySelector('dialog[open]')||event.target.matches?.('input,select,textarea'))return;
+    if(!actor||shopBook.open||event.target.matches?.('input,select,textarea'))return;
     if(event.code==='KeyR'&&nearby?.drawerPicker&&!event.repeat){
       mousePosition=mouseSelection=undefined;
       drawerPicker.selectedIndex=(drawerPicker.selectedIndex+1)%drawerPicker.options.length;
@@ -162,7 +132,6 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
       if(!event.repeat)interact();
       return;
     }
-    if(gestureKeys[event.code]&&!event.repeat)gesture(gestureKeys[event.code]);
     if(!directions[event.code])return;
     event.preventDefault();
     keys.add(event.code);
@@ -184,9 +153,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
 
   return {
     activatePointer(selection){
-      if(!playing)return false;
       if(selection)interact(selection);
-      return true;
     },
     attach(root,clips){
       actor=root;
@@ -194,12 +161,12 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
       const idle=T.AnimationClip.findByName(clips,'Idle');
       if(!idle)throw new Error('Missing Violet animation: Idle');
       const availableClips=[...clips,...createBakerGestures(actor,idle)];
-      actions=Object.fromEntries(['Idle','Walk','Wave','Bow','Cheer','Reach'].map(name=>{
+      actions=Object.fromEntries(['Idle','Walk','Bow','Cheer','Reach'].map(name=>{
         const clip=T.AnimationClip.findByName(availableClips,name);
         if(!clip)throw new Error('Missing Violet animation: '+name);
         return [name,mixer.clipAction(clip)];
       }));
-      for(const name of [...Object.values(gestureKeys),'Reach']){
+      for(const name of ['Bow','Cheer','Reach']){
         actions[name].setLoop(T.LoopOnce,1);
         actions[name].clampWhenFinished=true;
       }
@@ -210,45 +177,51 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
         }
       });
       animate('Idle');
-      playButton.disabled=false;
+      controls.enablePan=false;
+      controls.target.copy(actor.position).y+=1.12;
+      camera.position.copy(controls.target).add(new T.Vector3(-2.25,2.65,3.55));
+      controls.update();
+      playerControls.hidden=false;
     },
     update(dt){
       if(!mixer)return;
-      if(playing){
-        if(shopBook.open||pending)clearInput();
-        updateInteraction(!shopBook.open&&!pending?getSelection():undefined);
-        let x=0,z=0;
-        for(const key of new Set([...keys,...touchDirections.values()])){
-          if(!directions[key])continue;
-          x+=directions[key][0];
-          z+=directions[key][1];
-        }
-        shift.set(0,0,0);
-        if(x||z){
-          camera.getWorldDirection(forward);
-          forward.y=0;
-          if(forward.lengthSq()<.0001)forward.set(0,0,-1);
-          forward.normalize();
-          right.crossVectors(forward,camera.up).normalize();
-          velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar(2.55*dt);
-          const position=actor.position;
-          if(isWalkable(position.x+velocity.x,position.z))shift.x=velocity.x;
-          if(isWalkable(position.x+shift.x,position.z+velocity.z))shift.z=velocity.z;
-          if(shift.lengthSq()>0){
-            position.add(shift);
-            camera.position.add(shift);
-            controls.target.add(shift);
-            const angle=Math.atan2(shift.x,shift.z);
-            const turn=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));
-            actor.rotation.y+=turn*(1-Math.exp(-16*dt));
-          }
-        }
-        if(shift.lengthSq()>0){
-          animate('Walk');
-          actions.Walk.setEffectiveTimeScale(1.48);
-        }
-        else if(current===actions.Walk)animate('Idle');
+      if(consumeDeliveryCelebration()){
+        clearInput();
+        animate('Cheer',true);
       }
+      if(shopBook.open||pending)clearInput();
+      updateInteraction(!shopBook.open&&!pending?getSelection():undefined);
+      let x=0,z=0;
+      for(const key of new Set([...keys,...touchDirections.values()])){
+        if(!directions[key])continue;
+        x+=directions[key][0];
+        z+=directions[key][1];
+      }
+      shift.set(0,0,0);
+      if(x||z){
+        camera.getWorldDirection(forward);
+        forward.y=0;
+        if(forward.lengthSq()<.0001)forward.set(0,0,-1);
+        forward.normalize();
+        right.crossVectors(forward,camera.up).normalize();
+        velocity.copy(forward).multiplyScalar(z).addScaledVector(right,x).normalize().multiplyScalar(2.55*dt);
+        const position=actor.position;
+        if(isWalkable(position.x+velocity.x,position.z))shift.x=velocity.x;
+        if(isWalkable(position.x+shift.x,position.z+velocity.z))shift.z=velocity.z;
+        if(shift.lengthSq()>0){
+          position.add(shift);
+          camera.position.add(shift);
+          controls.target.add(shift);
+          const angle=Math.atan2(shift.x,shift.z);
+          const turn=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));
+          actor.rotation.y+=turn*(1-Math.exp(-16*dt));
+        }
+      }
+      if(shift.lengthSq()>0){
+        animate('Walk');
+        actions.Walk.setEffectiveTimeScale(1.48);
+      }
+      else if(current===actions.Walk)animate('Idle');
       mixer.update(dt);
       if(pending&&!pending.performed&&pending.action.time>=.28){
         pending.performed=true;
