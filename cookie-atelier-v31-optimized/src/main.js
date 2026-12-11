@@ -1,4 +1,4 @@
-import {createNightTown,townWindowMaterial} from './night-town.js?v=3';
+import {createNightTown,townWindowMaterial} from './night-town.js?v=4';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
 import {createBakerPlayer} from './baker-player.js?v=3';
 import * as T from 'three';
@@ -148,17 +148,29 @@ function updateFixtures(dt){
     }
   }
 }
+// The side masonry shares prototypes with the entrance. Select individual
+// side bricks, then turn the arch, trim and glazing inward as one wall.
+const opposite=new T.Matrix4().makeRotationY(Math.PI);
+function wallCopies(asset,bases){
+  if(asset.group!==36)return [];
+  const part=Number(asset.id.split('prototype')[1]);
+  if(part>=69&&part<=123)return bases.map(m=>opposite.clone().multiply(m));
+  if(part>45)return [];
+  return bases.filter(m=>m.elements[12]>3.95).map(m=>opposite.clone().multiply(m));
+}
+
 const shop=(await shopLoad).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
 arrangeShop();
 for(const mesh of shop.children){
   const asset=mesh.userData.shopAsset;
-  const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material),asset.instances);
+  const bases=asset.placement_matrices.map(matrix);
+  const placements=bases.concat(wallCopies(asset,bases));
+  const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material),placements.length);
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
-  asset.placement_matrices.forEach((placement,index)=>{
-    const base=matrix(placement);
+  placements.forEach((base,index)=>{
     inst.setMatrixAt(index,base);
     registerCounterDrawer(batch,index,base);
     registerFixturePart(batch,index,base);
@@ -168,6 +180,42 @@ for(const mesh of shop.children){
   batches.push(batch);
 }
 shop.clear();
+function closeBakery(){
+  const brick=batches.find(b=>b.asset.id==='group36-prototype4').inst;
+  // Reuse a single low-detail brick for staggered courses across the solid wall.
+  const blocks=new T.InstancedMesh(brick.geometry,brick.material,125);
+  const transform=new T.Matrix4();
+  let count=0;
+  for(let row=0;row<10;row++){
+    for(let column=0;column<12+row%2;column++){
+      const left=Math.max(-4.08,-4.08+(column-.5*(row%2))*.68);
+      const right=Math.min(4.08,-4.08+(column+1-.5*(row%2))*.68);
+      transform.makeScale((right-left-.018)/.654,1,1);
+      transform.setPosition((left+right)/2,.2+.35*row,3.23);
+      blocks.setMatrixAt(count++,transform);
+    }
+  }
+  scene.add(blocks);
+  // Recessed mortar closes seams between the rounded bricks and the floor.
+  const mortar=new T.MeshStandardMaterial({color:0xb59a89,roughness:1});
+  function fill(x,y,z,w,h,d){
+    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),mortar);
+    mesh.position.set(x,y,z);
+    scene.add(mesh);
+  }
+  fill(0,1.79,3.36,8.3,3.66,.3);
+  fill(0,.01,3.12,8.3,.08,.3);
+  for(const side of [-1,1]){
+    const x=4.09*side,center=-1.55*side;
+    const start=center-.59,end=center+.59;
+    fill(x,1.78,(-3.15+start)/2,.16,3.64,start+3.15);
+    fill(x,1.78,(end+3.25)/2,.16,3.64,3.25-end);
+    fill(x,.38,center,.16,.84,1.18);
+    fill(x,3.23,center,.16,.74,1.18);
+  }
+}
+closeBakery();
+
 // The cabinet is intentionally loaded once from the approved Medium asset, not
 // duplicated through the captured environment candidates. Its three exported
 // drawer roots keep their independent local pivots and click interaction.

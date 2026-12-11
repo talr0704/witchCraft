@@ -19,6 +19,7 @@ export function createNightTown(scene){
   }
   view(0,2.05,-2.77,1.91,2.5,.55);
   view(3.79,1.85,-1.55,1,1.94,.78,-Math.PI/2);
+  view(-3.79,1.85,1.55,1,1.94,.23,Math.PI/2);
   const doorway=view(-3,1.21,-2.92,1.19,2.34,.46);
   doorway.visible=false;
   return doorway;
