@@ -177,10 +177,6 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
         }
       });
       animate('Idle');
-      controls.enablePan=false;
-      controls.target.copy(actor.position).y+=1.12;
-      camera.position.copy(controls.target).add(new T.Vector3(-2.25,2.65,3.55));
-      controls.update();
       playerControls.hidden=false;
     },
     update(dt){

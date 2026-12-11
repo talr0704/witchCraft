@@ -1,15 +1,33 @@
-import {createNightTown,townWindowMaterial} from './night-town.js';
+import {createNightTown,townWindowMaterial} from './night-town.js?v=2';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
-import {createBakerPlayer} from './baker-player.js?v=default-player-1';
+import {createBakerPlayer} from './baker-player.js?v=2';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
-scene.background=new T.Color('#343047');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(1);renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(createNightTown(),world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
+const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
+scene.background=new T.Color('#343047');renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
 const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
-const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);camera.position.set(-10,8,13);controls.target.set(0,1.8,0);controls.enableDamping=true;
+const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);
+const spawn=new T.Vector3(.06,.06,-2.02);
+controls.target.copy(spawn).y+=1.09;
+camera.position.copy(controls.target).add(new T.Vector3(-1.85,1.65,3.3));
+controls.enableDamping=true;
+controls.enablePan=false;
+controls.minDistance=3.6;
+controls.maxDistance=5.6;
+controls.update();
+function resizeView(){
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,2));
+  renderer.domElement.style.width=innerWidth+'px';
+  renderer.domElement.style.height=innerHeight+'px';
+}
+addEventListener('resize',resizeView);
+resizeView();
+const updateTown=createNightTown(scene,controls);
 const quality='medium';
 let manifest,lowIndex,queue=[],loaded=0,failed=0,active=0,worldRevision=0;const batches=[];
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
@@ -260,7 +278,6 @@ const interactions=[
 ];
 const targetsById=new Map(interactions.map(target=>[target.id,target]));
 const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker,canvas:renderer.domElement,pickInteraction,consumeDeliveryCelebration});
-renderer.setPixelRatio(.65);
 function toggleShelfDrawer(drawer){
   drawer.userData.open=!drawer.userData.open;
 }
@@ -335,7 +352,7 @@ async function loadBaker(){
     const center=bounds.getCenter(new T.Vector3());
     const actor=new T.Group();
     actor.name='Violet player';
-    actor.position.set(.06,.06,-2.02);
+    actor.position.copy(spawn);
     baker.scale.setScalar(scale);
     baker.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
     actor.add(baker);
@@ -348,5 +365,4 @@ async function loadBaker(){
   }
 }
 loadBaker();
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera)});
+renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();updateTown(camera.aspect);for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera)});
