@@ -14,24 +14,26 @@ const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
 const spawn=new T.Vector3(.06,.06,-2.02);
 controls.target.copy(spawn).y+=1.54;
-orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94));
+orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94).multiplyScalar(1.1));
 controls.enableDamping=true;
 controls.enablePan=false;
 controls.enableZoom=false;
 controls.minPolarAngle=controls.maxPolarAngle=Math.PI/2;
 const offset=new T.Vector3(),look=new T.Vector3();
-let violet;
-function updateCamera(){
+let violet,followScale=1;
+function updateCamera(dt=0){
   controls.update();
   const eye=controls.target;
   offset.subVectors(orbit.position,eye);
   const limit=(v,d,min,max)=>d>0?(max-v)/d:d<0?(min-v)/d:Infinity;
-  const scale=Math.min(1,limit(eye.x,offset.x,-3.58,3.58),limit(eye.z,offset.z,-2.58,3.04));
-  camera.position.copy(eye).addScaledVector(offset,scale);
+  const clearance=Math.min(1,limit(eye.x,offset.x,-3.58,3.58),limit(eye.z,offset.z,-2.58,3.04));
+  // Respect walls immediately, then ease back out as space opens up.
+  followScale=Math.min(clearance,T.MathUtils.damp(followScale,clearance,6,dt));
+  camera.position.copy(eye).addScaledVector(offset,followScale);
   look.copy(camera.position).sub(offset);
-  look.y-=.38;
+  look.y-=.418;
   camera.lookAt(look);
-  if(violet)violet.visible=offset.length()*scale>.48;
+  if(violet)violet.visible=offset.length()*followScale>.48;
 }
 updateCamera();
 function resizeView(){
@@ -442,7 +444,7 @@ renderer.setAnimationLoop(()=>{
   bakerPlayer.update(dt);
   updateFixtures(dt);
   updateDoor(dt);
-  updateCamera();
+  updateCamera(dt);
   updateDrawers(dt);
   renderer.render(scene,camera);
 });
