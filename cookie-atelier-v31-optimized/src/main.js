@@ -1,4 +1,4 @@
-import {createNightTown,townWindowMaterial} from './night-town.js?v=4';
+import {createNightTown,townWindowMaterial} from './night-town.js?v=5';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
 import {createBakerPlayer} from './baker-player.js?v=3';
 import * as T from 'three';
@@ -45,7 +45,9 @@ function resizeView(){
 }
 addEventListener('resize',resizeView);
 resizeView();
-const doorway=createNightTown(scene);
+// Local Z coordinates of the first two timber arch peaks, left to right.
+const windowCenters=[1.95,-.05];
+const doorway=createNightTown(scene,windowCenters);
 const batches=[];
 const shopLoad=loader.loadAsync('./shop.glb?v=1');
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
@@ -154,7 +156,14 @@ const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
   const part=Number(asset.id.split('prototype')[1]);
-  if(part>=69&&part<=123)return bases.map(m=>opposite.clone().multiply(m));
+  if(part>=82&&part<=123){
+    return windowCenters.flatMap(center=>bases.map(base=>{
+      const copy=opposite.clone().multiply(base);
+      copy.elements[14]+=center-1.55;
+      return copy;
+    }));
+  }
+  if(part>=69&&part<=81)return bases.map(m=>opposite.clone().multiply(m));
   if(part>45)return [];
   return bases.filter(m=>m.elements[12]>3.95).map(m=>opposite.clone().multiply(m));
 }
@@ -205,8 +214,21 @@ function closeBakery(){
   }
   fill(0,1.79,3.36,8.3,3.66,.3);
   fill(0,.01,3.12,8.3,.08,.3);
-  for(const side of [-1,1]){
-    const x=4.09*side,center=-1.55*side;
+  // The panes and their scenery sit just inside the brick face. Close the
+  // original opening behind them, including the strip exposed by the shift.
+  const patch=new T.InstancedMesh(brick.geometry,brick.material,14);
+  for(let row=0;row<7;row++){
+    const split=row%2?1.44:1.66;
+    for(const [i,a,b] of [[0,.96,split],[1,split,2.14]]){
+      transform.makeRotationY(Math.PI/2).scale(new T.Vector3((b-a-.015)/.654,1,1));
+      transform.setPosition(-4,.9+.35*row,(a+b)/2);
+      patch.setMatrixAt(2*row+i,transform);
+    }
+  }
+  scene.add(patch);
+  fill(-4.09,1.78,.05,.16,3.64,6.4);
+  {
+    const x=4.09,center=-1.55;
     const start=center-.59,end=center+.59;
     fill(x,1.78,(-3.15+start)/2,.16,3.64,start+3.15);
     fill(x,1.78,(end+3.25)/2,.16,3.64,3.25-end);
