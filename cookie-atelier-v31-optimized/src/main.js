@@ -6,7 +6,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
+const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
 scene.background=new T.Color('#343047');renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
 const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
 const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);
@@ -21,14 +21,14 @@ controls.update();
 function resizeView(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,2));
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,1.25));
   renderer.domElement.style.width=innerWidth+'px';
   renderer.domElement.style.height=innerHeight+'px';
 }
 addEventListener('resize',resizeView);
 resizeView();
 const updateTown=createNightTown(scene,controls);
-const quality='medium';
+const quality='low';
 let manifest,lowIndex,queue=[],loaded=0,failed=0,active=0,worldRevision=0;const batches=[];
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
@@ -82,7 +82,13 @@ function arrangeShop(){
 const position=a=>new T.Vector3().setFromMatrixPosition(matrix(a.placement_matrices[0]));
 const disposeMaterial=m=>{for(const value of Object.values(m)){if(value&&value.isTexture)value.dispose()}m.dispose?.()};
 function disposeWorld(){world.traverse(x=>{if(!x.isMesh)return;x.geometry?.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(disposeMaterial)});world.clear();batches.length=0}
-function registerCounterDrawer(batch,index,base){const key=`${batch.asset.id}:${index}`;for(let slot=0;slot<counterDrawerKeys.length;slot++)if(counterDrawerKeys[slot].has(key)){counterDrawers[slot].items.push({batch,index,base});return}}
+function registerCounterDrawer(batch,index,base){const key=`${batch.asset.id}:${index}`;for(let slot=0;slot<counterDrawerKeys.length;slot++)if(counterDrawerKeys[slot].has(key)){const drawer=counterDrawers[slot];
+drawer.items.push({batch,index,base});
+if(drawer.offset){
+  const initial=base.clone();
+  initial.elements[14]+=drawer.offset;
+  batch.inst.setMatrixAt(index,initial);
+}return}}
 // Prototype ranges are the original captured assemblies. Some cabinet door
 // ornaments share a prototype, so assign each instance to its own leaf.
 const fixtureMotion=[
@@ -129,7 +135,9 @@ function updateFixtures(dt){
 }
 async function loadOne(a){const revision=worldRevision;const selected=quality==='low'&&lowIndex.low[a.id];const url='../'+(selected||a.candidate_glb);try{const gltf=await loader.loadAsync(url);let mesh;gltf.scene.traverse(x=>{if(!mesh&&x.isMesh)mesh=x});if(!mesh)throw Error('missing mesh');if(revision!==worldRevision){mesh.geometry.dispose();(Array.isArray(mesh.material)?mesh.material:[mesh.material]).forEach(disposeMaterial);return}const material=Array.isArray(mesh.material)?mesh.material.map(townWindowMaterial):townWindowMaterial(mesh.material);const inst=new T.InstancedMesh(mesh.geometry,material,a.placement_matrices.length),batch={inst,at:position(a),instances:a.instances,asset:a};inst.userData.batch=batch;a.placement_matrices.forEach((p,i)=>{const base=matrix(p);inst.setMatrixAt(i,base);registerCounterDrawer(batch,i,base);registerFixturePart(batch,i,base)});inst.instanceMatrix.needsUpdate=true;inst.frustumCulled=true;inst.castShadow=false;inst.receiveShadow=false;world.add(inst);batches.push(batch);loaded++}catch(err){if(revision===worldRevision){failed++;console.warn('Skipped',a.id,err)}}finally{if(revision===worldRevision){active--;pump()}}}
 function pump(){while(active<3&&queue.length){active++;loadOne(queue.shift())}}
-function resetWorld(){worldRevision++;disposeWorld();for(const motion of fixtureMotion)motion.items.length=0;for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=0;queue=manifest.assets.map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
+// The 100x100 ground slab blocks the panorama beyond the wooden floor.
+const exteriorGround='group35-prototype0';
+function resetWorld(){worldRevision++;disposeWorld();for(const motion of fixtureMotion)motion.items.length=0;for(const drawer of counterDrawers){drawer.items.length=0;drawer.open=false;drawer.offset=0}loaded=failed=active=0;queue=manifest.assets.filter(a=>a.id!==exteriorGround).map(a=>({...a,at:position(a)})).sort((a,b)=>a.at.distanceToSquared(camera.position)-b.at.distanceToSquared(camera.position));pump()}
 [manifest,lowIndex]=await Promise.all([fetch('../optimized-assets/candidate-asset-manifest.json',{cache:'no-store'}).then(r=>r.json()),quality==='low'?fetch('../optimized-assets/runtime-low-index.json',{cache:'no-store'}).then(r=>r.json()):null]);advanceSupportColumns();arrangeShop();resetWorld();
 // The cabinet is intentionally loaded once from the approved Medium asset, not
 // duplicated through the captured environment candidates. Its three exported
@@ -365,4 +373,34 @@ async function loadBaker(){
   }
 }
 loadBaker();
-renderer.setAnimationLoop(()=>{const dt=Math.min(.05,moveClock.getDelta());bakerPlayer.update(dt);updateFixtures(dt);controls.update();updateTown(camera.aspect);for(const b of batches)b.inst.visible=b.at.distanceToSquared(camera.position)<900;for(const drawer of drawers)drawer.position.x=T.MathUtils.lerp(drawer.position.x,drawer.userData.closedX-(drawer.userData.open?.35:0),.12);for(const drawer of counterDrawers){drawer.offset=T.MathUtils.lerp(drawer.offset,drawer.open?.35:0,.12);for(const item of drawer.items){const m=item.base.clone();m.elements[14]+=drawer.offset;item.batch.inst.setMatrixAt(item.index,m);item.batch.inst.instanceMatrix.needsUpdate=true;item.batch.inst.boundingSphere=null}}renderer.render(scene,camera)});
+const drawerMatrix=new T.Matrix4();
+function updateDrawers(dt){
+  const blend=1-Math.exp(-8*dt);
+  for(const drawer of drawers){
+    const target=drawer.userData.closedX-(drawer.userData.open?.35:0);
+    drawer.position.x=T.MathUtils.lerp(drawer.position.x,target,blend);
+  }
+  for(const drawer of counterDrawers){
+    const target=drawer.open ? .35 : 0;
+    if(drawer.offset===target)continue;
+    drawer.offset=Math.abs(target-drawer.offset)<.0001
+      ? target : T.MathUtils.lerp(drawer.offset,target,blend);
+    for(const {base,batch,index} of drawer.items){
+      drawerMatrix.copy(base);
+      drawerMatrix.elements[14]+=drawer.offset;
+      batch.inst.setMatrixAt(index,drawerMatrix);
+      batch.inst.instanceMatrix.needsUpdate=true;
+      batch.inst.boundingSphere=null;
+    }
+  }
+}
+
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(.1,moveClock.getDelta());
+  bakerPlayer.update(dt);
+  updateFixtures(dt);
+  controls.update();
+  updateTown(camera.aspect);
+  updateDrawers(dt);
+  renderer.render(scene,camera);
+});
