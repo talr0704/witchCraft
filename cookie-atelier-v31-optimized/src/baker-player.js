@@ -1,4 +1,4 @@
-import {span,cabinetShift,tableShift,displayX,displayZ} from './layout.js';
+import {span,depth,cabinetShift,tableShift,displayX,displayZ} from './layout.js?v=2';
 import * as T from 'three';
 import {createBakerGestures} from './baker-gestures.js';
 
@@ -19,7 +19,7 @@ const obstacles=[
 const radius=.18;
 
 function isWalkable(x,z){
-  return x>=-3.47*span&&x<=3.45*span&&z>=-2.48*span&&z<=2.95*span&&
+  return x>=-3.47*span&&x<=3.45*span&&z>=-2.48*depth&&z<=2.95*depth&&
     !obstacles.some(([left,right,back,front])=>
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }

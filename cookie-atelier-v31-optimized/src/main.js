@@ -1,7 +1,7 @@
-import {span,cabinetShift,tableShift,displayX,displayZ} from './layout.js';
+import {span,depth,cabinetShift,tableShift,displayX,displayZ} from './layout.js?v=2';
 import {createNightTown,townWindowMaterial} from './night-town.js?v=5';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
-import {createBakerPlayer} from './baker-player.js?v=4';
+import {createBakerPlayer} from './baker-player.js?v=5';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -30,7 +30,7 @@ function updateCamera(dt=0){
   const eye=controls.target;
   offset.subVectors(orbit.position,eye);
   const limit=(v,d,min,max)=>d>0?(max-v)/d:d<0?(min-v)/d:Infinity;
-  const clearance=Math.min(1,limit(eye.x,offset.x,-3.58*span,3.58*span),limit(eye.z,offset.z,-2.58*span,3.04*span));
+  const clearance=Math.min(1,limit(eye.x,offset.x,-3.58*span,3.58*span),limit(eye.z,offset.z,-2.58*depth,3.04*depth));
   // Respect walls immediately, then ease back out as space opens up.
   followScale=Math.min(clearance,T.MathUtils.damp(followScale,clearance,6,dt));
   camera.position.copy(eye).addScaledVector(offset,followScale);
@@ -52,7 +52,7 @@ resizeView();
 // Local Z coordinates of the first two timber arch peaks, left to right.
 const windowCenters=[1.95,-.05];
 const shell=new T.Group();
-shell.scale.set(span,1,span);
+shell.scale.set(span,1,depth);
 scene.add(shell);
 const doorway=createNightTown(shell,windowCenters);
 const batches=[];
@@ -77,7 +77,7 @@ const matrix=a=>blenderToThree.clone().multiply(new T.Matrix4().set(...a)).multi
 const supportColumnParts=new Set(['group36-prototype46','group36-prototype47','group36-prototype48','group36-prototype49','group36-prototype50','group36-prototype51','group36-prototype52']);
 function advanceSupportColumns(){for(const asset of manifest.assets){if(!supportColumnParts.has(asset.id))continue;for(const p of asset.placement_matrices){const x=p[3],z=-p[7];if(Math.abs(z+2.72)<.08)p[7]-=.14;else if(Math.abs(x-3.72)<.08)p[3]-=.14}}}
 const counterForwardShift=.97;
-const entranceCenter=new T.Vector3(-3*span,1.48,-2.66*span);
+const entranceCenter=new T.Vector3(-3*span,1.48,-2.66*depth);
 // Group 104 contains both the table and the book. Its front starts at Blender -Y.
 const bookTableCenter=new T.Vector3(-.35,-.69,0);
 const bookTableDestination=new T.Vector3(.17,-2.17-tableShift,0);
@@ -175,7 +175,7 @@ function wallCopies(asset,bases){
   return bases.filter(m=>m.elements[12]>3.95).map(m=>opposite.clone().multiply(m));
 }
 
-const footprint=new T.Matrix4().makeScale(span,1,span);
+const footprint=new T.Matrix4().makeScale(span,1,depth);
 const shop=(await shopLoad).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
@@ -191,7 +191,10 @@ for(const mesh of shop.children){
     // Bake the footprint into the floor, architecture and entrance matrices
     // so picking and animated door parts remain in world coordinates.
     if(asset.group<=63||asset.group===105||asset.group===109)base.premultiply(footprint);
-    if(asset.group===107)base.elements[12]+=cabinetShift;
+    if(asset.group===107){
+      base.elements[12]+=cabinetShift;
+      base.elements[14]+=2*(depth-span);
+    }
     inst.setMatrixAt(index,base);
     registerCounterDrawer(batch,index,base);
     registerFixturePart(batch,index,base);
@@ -228,7 +231,7 @@ function closeBakery(){
   fill(0,.01,3.12,8.3,.08,.3);
   // The panes and their scenery sit just inside the brick face. Close the
   // original opening behind them, including the strip exposed by the shift.
-  const patch=new T.InstancedMesh(brick.geometry,brick.material,14);
+  const patch=new T.InstancedMesh(brick.geometry,brick.material,44);
   for(let row=0;row<7;row++){
     const split=row%2?1.44:1.66;
     for(const [i,a,b] of [[0,.96,split],[1,split,2.14]]){
@@ -237,7 +240,35 @@ function closeBakery(){
       patch.setMatrixAt(2*row+i,transform);
     }
   }
+  // Staggered side courses stop at different distances from the corners.
+  let next=14;
+  function endBrick(x,row,start,end){
+    transform.makeRotationY(Math.PI/2).scale(new T.Vector3((end-start-.014)/.654,1,1));
+    transform.setPosition(x,.2+.35*row,(start+end)/2);
+    patch.setMatrixAt(next++,transform);
+  }
+  for(let row=0;row<10;row++){
+    if(row%2){
+      endBrick(4,row,2.555,3.17);
+      endBrick(-4,row,-3.10,-2.555);
+    }
+    endBrick(-4,row,row%2?2.86:2.99,3.17);
+    endBrick(4,row,-3.10,row%2?-2.86:-2.99);
+  }
   shell.add(patch);
+
+  // Turn the existing side cornice inward and fit it between the side beams.
+  const source=batches.find(b=>b.asset.id==='group36-prototype81').inst;
+  const beam=new T.Mesh(source.geometry,source.material);
+  source.getMatrixAt(0,transform);
+  beam.matrix.makeTranslation(0,0,3.04)
+    .multiply(new T.Matrix4().makeScale(4/3,1,span/depth))
+    .multiply(new T.Matrix4().makeRotationY(-Math.PI/2))
+    .multiply(new T.Matrix4().makeTranslation(-3.72,0,0))
+    .multiply(footprint.clone().invert()).multiply(transform);
+  beam.matrixAutoUpdate=false;
+  beam.name='Rear timber cornice';
+  shell.add(beam);
   fill(-4.09,1.78,.05,.16,3.64,6.4);
   {
     const x=4.09,center=-1.55;
@@ -341,7 +372,7 @@ function createShelfDecor(){
   books(1.46,2.53,6,5);
 
   const shelves=flush(scene,'rear_wall_books_and_potions');
-  shelves.position.set(0,-.16,3.08*(span-1));
+  shelves.position.set(0,-.16,3.08*(depth-1));
 
   return function addCabinetShelfProps(cabinet){
     cabinet.updateMatrixWorld(true);
@@ -436,7 +467,7 @@ const interactions=[
     mark:point=>point.set(bookTableDestination.x,1.54,-bookTableDestination.y),
     available:()=>batches.some(batch=>batch.asset.group===104),activate:openBook},
   {id:'entrance',label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
-    mark:point=>point.set(-2.42*span,1.10,-2.61*span).applyMatrix4(doorSwing),
+    mark:point=>point.set(-2.42*span,1.10,-2.61*depth).applyMatrix4(doorSwing),
     available:()=>batches.some(batch=>batch.asset.group===105)},
   {id:'fixture-0',label:'כיפת הבית לדוגמה',x:displayX,z:displayZ,range:1.13,
     mark:point=>point.set(displayX,1.55+.69*fixtureMotion[0].amount,displayZ),
@@ -479,7 +510,7 @@ function toggleEntrance(){
 // Recreate make_door()'s nested root → pivot → leaf transform.  The root has
 // non-uniform scale, so a global-world rotation separates the panel visually.
 const doorLeafParts=new Set(Array.from({length:52},(_,i)=>`group105-prototype${40+i}`));
-let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3*span,.06,-2.84*span),new T.Quaternion(),new T.Vector3(1.23*span,1.19,1.12*span)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
+let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3*span,.06,-2.84*depth),new T.Quaternion(),new T.Vector3(1.23*span,1.19,1.12*span)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
 const doorBatches=batches.filter(batch=>doorLeafParts.has(batch.asset.id));
 const doorMatrix=new T.Matrix4();
 function updateDoor(dt){
