@@ -14,10 +14,13 @@ const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
 const spawn=new T.Vector3(.06,.06,-2.02);
 controls.target.copy(spawn).y+=1.54;
-orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94).multiplyScalar(1.1));
+orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94).setLength(3.9));
 controls.enableDamping=true;
 controls.enablePan=false;
-controls.enableZoom=false;
+controls.enableZoom=true;
+controls.minDistance=3.6;
+controls.maxDistance=4.55;
+controls.zoomSpeed=.65;
 controls.minPolarAngle=controls.maxPolarAngle=Math.PI/2;
 const offset=new T.Vector3(),look=new T.Vector3();
 let violet,followScale=1;
@@ -31,7 +34,7 @@ function updateCamera(dt=0){
   followScale=Math.min(clearance,T.MathUtils.damp(followScale,clearance,6,dt));
   camera.position.copy(eye).addScaledVector(offset,followScale);
   look.copy(camera.position).sub(offset);
-  look.y-=.418;
+  look.y-=offset.length()*.095;
   camera.lookAt(look);
   if(violet)violet.visible=offset.length()*followScale>.48;
 }
@@ -242,9 +245,8 @@ closeBakery();
 // duplicated through the captured environment candidates. Its three exported
 // drawer roots keep their independent local pivots and click interaction.
 function styleTallCabinet(cabinet){const done=new Set(),windowWood='#b65b32';cabinet.traverse(o=>{if(!o.isMesh)return;for(const mat of Array.isArray(o.material)?o.material:[o.material]){if(done.has(mat))continue;done.add(mat);/* The cabinet wood deliberately uses the approved window-frame caramel. COLOR_0/AO are disabled only here because they contain the obsolete dark cabinet palette; normalMap retains the carved relief. */if(/^Material_3\./.test(mat.name)){mat.map=null;mat.aoMap=null;mat.vertexColors=false;mat.color.set('#fffefa');mat.emissive.set('#ffffff');mat.emissiveIntensity=.10;mat.roughness=.46;mat.needsUpdate=true;continue}if(/^Material_[024]\./.test(mat.name)){mat.map=null;mat.aoMap=null;mat.vertexColors=false;mat.color.set(windowWood);mat.roughness=.70;mat.needsUpdate=true}}})}
-function addCabinetShelfProps(cabinet){
-  const props=new T.Group();
-  props.name='cabinet_shelf_pastries';
+// Share geometry and materials, but keep wall decor independent of cabinet loading.
+function createShelfDecor(){
   const matte=new T.MeshStandardMaterial({roughness:.65});
   const glaze=new T.MeshStandardMaterial({roughness:.28});
   const batches=new Map();
@@ -261,69 +263,27 @@ function addCabinetShelfProps(cabinet){
     batches.get(geometry).items.push({color,matrix});
   };
 
-  cabinet.updateMatrixWorld(true);
-  const shelfMesh=cabinet.getObjectByName('main_structure_MESH');
-  const ray=new T.Raycaster();
-  const x=3.46;
-  // Search each level from just above its board, using the actual cabinet mesh.
-  const shelfHeight=(level,z)=>{
-    ray.set(new T.Vector3(x,[.69,1.11,1.53][level],z),new T.Vector3(0,-1,0));
-    return ray.intersectObject(shelfMesh,true).find(hit=>hit.distance<.18)?.point.y;
-  };
-  const bays=[-.49,.05,.59];
-  const display=[
-    ['potion','gift','potion'],
-    ['cake','potion','gift'],
-    ['potion','tiered cake','cake']
-  ];
   const ivory=0xffeac4,gold=0xe7b05e,cocoa=0x975035;
   const colors=[0xa83c70,0xc15e38,0x318e87,0x734da0];
-  display.forEach((items,level)=>items.forEach((type,bay)=>{
-    const z=bays[bay],y=shelfHeight(level,z);
-    if(y===undefined)return;
-    const color=colors[(level*2+bay)%colors.length];
-    const box=(tint,dx,height,dz,sx,sy,sz,angle=0)=>
-      place(label,matte,tint,x+dx,y+height,z+dz,sx,sy,sz,angle);
-    const round=(tint,dx,height,dz,radius,depth)=>
-      place(disc,matte,tint,x+dx,y+height,z+dz,radius,depth,radius);
 
-    if(type==='potion'){
-      const tall=bay===1||level===2;
-      const width=tall?.82:1.12, height=tall?1.11:.88;
-      place(bottle,glaze,color,x,y,z,width,height,width);
-      round(gold,0,.192*height,0,.037*width,.018);
-      round(cocoa,0,.227*height,0,.029*width,.029);
-      box(ivory,-.084*width,.092*height,0,.012,.058,.079);
-      box(color,-.091*width,.096*height,0,.007,.026,.026,Math.PI/4);
-    }else if(type==='gift'){
-      box(color,0,.051,0,.18,.102,.188);
-      box(color,0,.109,0,.192,.023,.20);
-      box(gold,0,.122,0,.192,.007,.03);
-      box(gold,-.094,.052,0,.009,.105,.03);
-      for(const side of [-1,1]){
-        place(frosting,glaze,ivory,x,y+.138,z+side*.026,.025,.016,.027,side*.34);
-      }
-      box(ivory,-.096,.066,.048,.008,.039,.039,Math.PI/4);
-    }else{
-      round(ivory,0,.008,0,.126,.016);
-      round(cocoa,0,.052,0,.104,.072);
-      round(ivory,0,.071,0,.106,.015);
-      round(color,0,.102,0,.106,.035);
-      const tiered=type==='tiered cake';
-      if(tiered){
-        round(ivory,0,.141,0,.069,.047);
-        round(color,0,.169,0,.071,.016);
-      }
-      const top=tiered?.177:.12;
-      place(frosting,glaze,ivory,x,y+top+.006,z,.044,.019,.044);
-      place(frosting,glaze,0xae3150,x,y+top+.022,z,.018,.019,.018);
-      for(const offset of [-.065,0,.065]){
-        box(gold,-.095,.102,offset,.018,.014,.014,Math.PI/4);
-      }
+  function flush(parent,name){
+    const props=new T.Group();
+    props.name=name;
+    const tint=new T.Color();
+    for(const [geometry,{material,items}] of batches){
+      const mesh=new T.InstancedMesh(geometry,material,items.length);
+      items.forEach(({matrix,color},index)=>{
+        mesh.setMatrixAt(index,matrix);
+        mesh.setColorAt(index,tint.setHex(color));
+      });
+      props.add(mesh);
     }
-  }));
+    parent.add(props);
+    batches.clear();
+    return props;
+  }
 
-  // Rear brick wall, facing -Z. Reuse the cabinet's box, bottle and cork batches.
+  // Rear brick wall, facing -Z.
   const board=(color,x,y,z,w,h,d)=>place(label,matte,color,x,y,z,w,h,d);
   const spines=[0x643658,0x257575,0x914436,0x493f76,0xbb6353,0x42604e];
   function books(start,y,count,seed){
@@ -371,17 +331,74 @@ function addCabinetShelfProps(cabinet){
   elixir(.39,2.53,2); elixir(.69,2.53,0); stack(1.12,2.53,1);
   books(1.46,2.53,6,5);
 
-  const tint=new T.Color();
-  for(const [geometry,{material,items}] of batches){
-    const mesh=new T.InstancedMesh(geometry,material,items.length);
-    items.forEach(({matrix,color},index)=>{
-      mesh.setMatrixAt(index,matrix);
-      mesh.setColorAt(index,tint.setHex(color));
-    });
-    props.add(mesh);
-  }
-  cabinet.add(props);
+  const shelves=flush(scene,'rear_wall_books_and_potions');
+  shelves.position.y=-.16;
+
+  return function addCabinetShelfProps(cabinet){
+    cabinet.updateMatrixWorld(true);
+    const shelfMesh=cabinet.getObjectByName('main_structure_MESH');
+    const ray=new T.Raycaster();
+    const x=3.46;
+    // Search each level from just above its board, using the actual cabinet mesh.
+    const shelfHeight=(level,z)=>{
+      ray.set(new T.Vector3(x,[.69,1.11,1.53][level],z),new T.Vector3(0,-1,0));
+      return ray.intersectObject(shelfMesh,true).find(hit=>hit.distance<.18)?.point.y;
+    };
+    const bays=[-.49,.05,.59];
+    const display=[
+      ['potion','gift','potion'],
+      ['cake','potion','gift'],
+      ['potion','tiered cake','cake']
+    ];
+    display.forEach((items,level)=>items.forEach((type,bay)=>{
+      const z=bays[bay],y=shelfHeight(level,z);
+      if(y===undefined)return;
+      const color=colors[(level*2+bay)%colors.length];
+      const box=(tint,dx,height,dz,sx,sy,sz,angle=0)=>
+        place(label,matte,tint,x+dx,y+height,z+dz,sx,sy,sz,angle);
+      const round=(tint,dx,height,dz,radius,depth)=>
+        place(disc,matte,tint,x+dx,y+height,z+dz,radius,depth,radius);
+
+      if(type==='potion'){
+        const tall=bay===1||level===2;
+        const width=tall?.82:1.12, height=tall?1.11:.88;
+        place(bottle,glaze,color,x,y,z,width,height,width);
+        round(gold,0,.192*height,0,.037*width,.018);
+        round(cocoa,0,.227*height,0,.029*width,.029);
+        box(ivory,-.084*width,.092*height,0,.012,.058,.079);
+        box(color,-.091*width,.096*height,0,.007,.026,.026,Math.PI/4);
+      }else if(type==='gift'){
+        box(color,0,.051,0,.18,.102,.188);
+        box(color,0,.109,0,.192,.023,.20);
+        box(gold,0,.122,0,.192,.007,.03);
+        box(gold,-.094,.052,0,.009,.105,.03);
+        for(const side of [-1,1]){
+          place(frosting,glaze,ivory,x,y+.138,z+side*.026,.025,.016,.027,side*.34);
+        }
+        box(ivory,-.096,.066,.048,.008,.039,.039,Math.PI/4);
+      }else{
+        round(ivory,0,.008,0,.126,.016);
+        round(cocoa,0,.052,0,.104,.072);
+        round(ivory,0,.071,0,.106,.015);
+        round(color,0,.102,0,.106,.035);
+        const tiered=type==='tiered cake';
+        if(tiered){
+          round(ivory,0,.141,0,.069,.047);
+          round(color,0,.169,0,.071,.016);
+        }
+        const top=tiered?.177:.12;
+        place(frosting,glaze,ivory,x,y+top+.006,z,.044,.019,.044);
+        place(frosting,glaze,0xae3150,x,y+top+.022,z,.018,.019,.018);
+        for(const offset of [-.065,0,.065]){
+          box(gold,-.095,.102,offset,.018,.014,.014,Math.PI/4);
+        }
+      }
+    }));
+
+    flush(cabinet,'cabinet_shelf_pastries');
+  };
 }
+const addCabinetShelfProps=createShelfDecor();
 try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
 const moveClock=new T.Clock();
 // A single depth-tested sprite follows the current target, including moving parts.
