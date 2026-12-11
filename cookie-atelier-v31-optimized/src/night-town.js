@@ -1,23 +1,27 @@
 import * as T from 'three';
 
-export function createNightTown(scene,controls){
-  const town=new T.TextureLoader().load(new URL('../town.png',import.meta.url).href,
-    texture=>{scene.background=texture});
-  town.colorSpace=T.SRGBColorSpace;
-  town.wrapS=T.MirroredRepeatWrapping;
-  const start=controls.target.clone();
-  const initialYaw=controls.getAzimuthalAngle();
-  return function updateTown(aspect){
-    // Crop the panorama without stretching it, even on ultrawide screens.
-    const width=Math.min(1,aspect/3);
-    const height=Math.min(1,3/aspect);
-    const yaw=controls.getAzimuthalAngle();
-    const lateral=(controls.target.x-start.x)*Math.cos(yaw)
-      -(controls.target.z-start.z)*Math.sin(yaw);
-    town.repeat.set(width,height);
-    // One full turn spans two mirrored copies so the angle wrap is seamless.
-    town.offset.set((1-width)/2+(initialYaw-yaw)/Math.PI+lateral*.023,(1-height)/2);
-  };
+// Use a single texture and crop its UVs in the actual wall openings.
+export function createNightTown(scene){
+  const map=new T.TextureLoader().load(new URL('../town.png',import.meta.url).href);
+  map.colorSpace=T.SRGBColorSpace;
+  const material=new T.MeshBasicMaterial({map,toneMapped:false});
+  function view(x,y,z,width,height,center,rotation=0){
+    const geometry=new T.PlaneGeometry(width,height);
+    const uv=geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++){
+      uv.setX(i,center+(uv.getX(i)-.5)*width/(3*height));
+    }
+    const panel=new T.Mesh(geometry,material);
+    panel.position.set(x,y,z);
+    panel.rotation.y=rotation;
+    scene.add(panel);
+    return panel;
+  }
+  view(0,2.05,-2.77,1.91,2.5,.55);
+  view(3.79,1.85,-1.55,1,1.94,.78,-Math.PI/2);
+  const doorway=view(-3,1.21,-2.92,1.19,2.34,.46);
+  doorway.visible=false;
+  return doorway;
 }
 
 // Keep the stained-glass colors while allowing the town to show through them.

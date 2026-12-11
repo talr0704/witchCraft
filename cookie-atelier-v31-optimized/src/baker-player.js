@@ -50,7 +50,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
       pickedRotation.copy(camera.quaternion);
       mouseDirty=false;
       lastMousePick=now;
-      nextMousePick=now+75;
+      nextMousePick=now+140;
     }
     if(mouseSelection&&inRange(mouseSelection.target,actor.position))return mouseSelection;
     return nearbySelection();
@@ -206,7 +206,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
         if(isWalkable(position.x+shift.x,position.z+velocity.z))shift.z=velocity.z;
         if(shift.lengthSq()>0){
           position.add(shift);
-          camera.position.add(shift);
+          controls.object.position.add(shift);
           controls.target.add(shift);
           const angle=Math.atan2(shift.x,shift.z);
           const turn=Math.atan2(Math.sin(angle-actor.rotation.y),Math.cos(angle-actor.rotation.y));

@@ -1,6 +1,6 @@
-import {createNightTown,townWindowMaterial} from './night-town.js?v=2';
+import {createNightTown,townWindowMaterial} from './night-town.js?v=3';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
-import {createBakerPlayer} from './baker-player.js?v=2';
+import {createBakerPlayer} from './baker-player.js?v=3';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -9,25 +9,41 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
 scene.background=new T.Color('#343047');renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
 const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
-const camera=new T.PerspectiveCamera(39,innerWidth/innerHeight,.1,100),controls=new OrbitControls(camera,renderer.domElement);
+const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
+// Orbit a separate camera so wall limits never change the preferred distance.
+const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
 const spawn=new T.Vector3(.06,.06,-2.02);
-controls.target.copy(spawn).y+=1.09;
-camera.position.copy(controls.target).add(new T.Vector3(-1.85,1.65,3.3));
+controls.target.copy(spawn).y+=1.54;
+orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94));
 controls.enableDamping=true;
 controls.enablePan=false;
-controls.minDistance=3.6;
-controls.maxDistance=5.6;
-controls.update();
+controls.enableZoom=false;
+controls.minPolarAngle=controls.maxPolarAngle=Math.PI/2;
+const offset=new T.Vector3(),look=new T.Vector3();
+let violet;
+function updateCamera(){
+  controls.update();
+  const eye=controls.target;
+  offset.subVectors(orbit.position,eye);
+  const limit=(v,d,min,max)=>d>0?(max-v)/d:d<0?(min-v)/d:Infinity;
+  const scale=Math.min(1,limit(eye.x,offset.x,-3.58,3.58),limit(eye.z,offset.z,-2.58,3.04));
+  camera.position.copy(eye).addScaledVector(offset,scale);
+  look.copy(camera.position).sub(offset);
+  look.y-=.38;
+  camera.lookAt(look);
+  if(violet)violet.visible=offset.length()*scale>.48;
+}
+updateCamera();
 function resizeView(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,1.25));
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,1));
   renderer.domElement.style.width=innerWidth+'px';
   renderer.domElement.style.height=innerHeight+'px';
 }
 addEventListener('resize',resizeView);
 resizeView();
-const updateTown=createNightTown(scene,controls);
+const doorway=createNightTown(scene);
 const batches=[];
 const shopLoad=loader.loadAsync('./shop.glb?v=1');
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
@@ -126,7 +142,7 @@ function updateFixtures(dt){
     for(const {inst,index,base} of motion.items){
       inst.setMatrixAt(index,fixtureMatrix.multiplyMatrices(fixtureTransform,base));
       inst.instanceMatrix.needsUpdate=true;
-      inst.boundingSphere=null;
+      inst.boundingBox=null;inst.boundingSphere=null;
     }
   }
 }
@@ -324,16 +340,24 @@ function updateDoor(dt){
   const target=doorOpen?-Math.PI/2:0;
   if(doorAngle===target)return;
   doorAngle=Math.abs(target-doorAngle)<.0001?target:T.MathUtils.lerp(doorAngle,target,1-Math.exp(-8*dt));
-  doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of doorBatches){if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorMatrix.copy(doorSwing).multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true;batch.inst.boundingSphere=null}}
+  doorway.visible=doorAngle!==0;
+  doorRotation.makeRotationY(doorAngle);doorSwing.copy(doorRoot).multiply(doorPivot).multiply(doorRotation).multiply(doorPivotInverse).multiply(doorRootInverse);for(const batch of doorBatches){if(!batch.doorBase){batch.doorBase=[];for(let i=0;i<batch.instances;i++){const m=new T.Matrix4();batch.inst.getMatrixAt(i,m);batch.doorBase.push(m)}}for(let i=0;i<batch.instances;i++){batch.inst.setMatrixAt(i,doorMatrix.copy(doorSwing).multiply(batch.doorBase[i]))}batch.inst.instanceMatrix.needsUpdate=true;batch.inst.boundingBox=null;batch.inst.boundingSphere=null}}
 
 const interactionRay=new T.Raycaster(),interactionPointer=new T.Vector2();
+const pickCandidates=[];
 function pickInteraction(clientX,clientY){
   const area=renderer.domElement.getBoundingClientRect();
   interactionPointer.set((clientX-area.left)/area.width*2-1,1-(clientY-area.top)/area.height*2);
   camera.updateMatrixWorld();
   interactionRay.setFromCamera(interactionPointer,camera);
 
-  const worldHit=interactionRay.intersectObjects(world.children,false)[0];
+  // Reject whole batches before Three tests individual triangles.
+  pickCandidates.length=0;
+  for(const mesh of world.children){
+    if(!mesh.boundingBox)mesh.computeBoundingBox();
+    if(interactionRay.ray.intersectsBox(mesh.boundingBox))pickCandidates.push(mesh);
+  }
+  const worldHit=interactionRay.intersectObjects(pickCandidates,false)[0];
   const cabinetHit=interactionRay.intersectObjects(interactive.children,true)[0];
   const frontHit=cabinetHit&&(!worldHit||cabinetHit.distance<worldHit.distance)?cabinetHit:worldHit;
   if(!frontHit)return;
@@ -382,6 +406,7 @@ async function loadBaker(){
     baker.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
     actor.add(baker);
     bakerPlayer.attach(actor,animations);
+    violet=actor;
     scene.add(actor);
     document.querySelector("#shop-loading").hidden=true;
   }catch(error){
@@ -407,7 +432,7 @@ function updateDrawers(dt){
       drawerMatrix.elements[14]+=drawer.offset;
       batch.inst.setMatrixAt(index,drawerMatrix);
       batch.inst.instanceMatrix.needsUpdate=true;
-      batch.inst.boundingSphere=null;
+      batch.inst.boundingBox=null;batch.inst.boundingSphere=null;
     }
   }
 }
@@ -417,8 +442,7 @@ renderer.setAnimationLoop(()=>{
   bakerPlayer.update(dt);
   updateFixtures(dt);
   updateDoor(dt);
-  controls.update();
-  updateTown(camera.aspect);
+  updateCamera();
   updateDrawers(dt);
   renderer.render(scene,camera);
 });
