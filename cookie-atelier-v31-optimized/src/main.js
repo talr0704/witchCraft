@@ -323,6 +323,54 @@ function addCabinetShelfProps(cabinet){
     }
   }));
 
+  // Rear brick wall, facing -Z. Reuse the cabinet's box, bottle and cork batches.
+  const board=(color,x,y,z,w,h,d)=>place(label,matte,color,x,y,z,w,h,d);
+  const spines=[0x643658,0x257575,0x914436,0x493f76,0xbb6353,0x42604e];
+  function books(start,y,count,seed){
+    let edge=start;
+    for(let i=0;i<count;i++){
+      const n=i+seed,w=.089+.014*(n%4),h=.28+.032*((n*3)%5);
+      const x=edge+w/2;
+      board(spines[n%6],x,y+h/2,2.925,w,h,.22);
+      board(ivory,x,y+h-.009,2.945,w-.016,.009,.164);
+      for(const dy of [.049,h-.052])board(gold,x,y+dy,2.812,w-.005,.012,.009);
+      if(n%2===0)board(ivory,x,y+h*.55,2.811,w*.56,.05,.01);
+      edge+=w+.009;
+    }
+  }
+  function stack(x,y,seed){
+    for(let i=0;i<3;i++){
+      const w=.41-i*.035,base=y+i*.087,cover=spines[(i+seed)%6];
+      board(ivory,x,base+.043,2.93,w-.022,.063,.21);
+      for(const dy of [.006,.08])board(cover,x,base+dy,2.93,w,.012,.23);
+      board(cover,x-w/2+.008,base+.043,2.93,.016,.08,.23);
+    }
+  }
+  function elixir(x,y,n){
+    const h=[1.2,1.56,1.36][n%3],w=n%2?1.06:1.28;
+    place(bottle,glaze,colors[n%4],x,y,2.92,w,h,w);
+    place(disc,matte,gold,x,y+.193*h,2.92,.038*w,.019,.038*w);
+    place(disc,matte,cocoa,x,y+.226*h,2.92,.03*w,.04,.03*w);
+    board(ivory,x,y+.09*h,2.92-.084*w,.078,.069,.014);
+  }
+  for(const y of [1.94,2.53]){
+    board(0xb65b32,0,y-.045,2.925,4.8,.09,.36);
+    board(0x73382c,0,y-.077,2.741,4.82,.028,.023);
+    board(gold,0,y-.022,2.741,4.8,.009,.014);
+    for(const x of [-2.16,-.72,.72,2.16]){
+      board(cocoa,x,y-.17,3.03,.098,.16,.11);
+      board(0xb65b32,x,y-.12,2.95,.134,.064,.25);
+    }
+  }
+  books(-2.28,1.94,6,1);
+  elixir(-1.34,1.94,2); elixir(-1.04,1.94,3);
+  stack(-.61,1.94,2); books(-.29,1.94,5,4);
+  elixir(.55,1.94,0); books(.79,1.94,7,3); stack(2,1.94,0);
+  stack(-2.04,2.53,4); books(-1.72,2.53,5,3);
+  elixir(-.83,2.53,1); books(-.57,2.53,6,2);
+  elixir(.39,2.53,2); elixir(.69,2.53,0); stack(1.12,2.53,1);
+  books(1.46,2.53,6,5);
+
   const tint=new T.Color();
   for(const [geometry,{material,items}] of batches){
     const mesh=new T.InstancedMesh(geometry,material,items.length);
