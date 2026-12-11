@@ -1,6 +1,7 @@
+import {span,cabinetShift,tableShift,displayX,displayZ} from './layout.js';
 import {createNightTown,townWindowMaterial} from './night-town.js?v=5';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
-import {createBakerPlayer} from './baker-player.js?v=3';
+import {createBakerPlayer} from './baker-player.js?v=4';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -29,7 +30,7 @@ function updateCamera(dt=0){
   const eye=controls.target;
   offset.subVectors(orbit.position,eye);
   const limit=(v,d,min,max)=>d>0?(max-v)/d:d<0?(min-v)/d:Infinity;
-  const clearance=Math.min(1,limit(eye.x,offset.x,-3.58,3.58),limit(eye.z,offset.z,-2.58,3.04));
+  const clearance=Math.min(1,limit(eye.x,offset.x,-3.58*span,3.58*span),limit(eye.z,offset.z,-2.58*span,3.04*span));
   // Respect walls immediately, then ease back out as space opens up.
   followScale=Math.min(clearance,T.MathUtils.damp(followScale,clearance,6,dt));
   camera.position.copy(eye).addScaledVector(offset,followScale);
@@ -50,7 +51,10 @@ addEventListener('resize',resizeView);
 resizeView();
 // Local Z coordinates of the first two timber arch peaks, left to right.
 const windowCenters=[1.95,-.05];
-const doorway=createNightTown(scene,windowCenters);
+const shell=new T.Group();
+shell.scale.set(span,1,span);
+scene.add(shell);
+const doorway=createNightTown(shell,windowCenters);
 const batches=[];
 const shopLoad=loader.loadAsync('./shop.glb?v=1');
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
@@ -73,10 +77,10 @@ const matrix=a=>blenderToThree.clone().multiply(new T.Matrix4().set(...a)).multi
 const supportColumnParts=new Set(['group36-prototype46','group36-prototype47','group36-prototype48','group36-prototype49','group36-prototype50','group36-prototype51','group36-prototype52']);
 function advanceSupportColumns(){for(const asset of manifest.assets){if(!supportColumnParts.has(asset.id))continue;for(const p of asset.placement_matrices){const x=p[3],z=-p[7];if(Math.abs(z+2.72)<.08)p[7]-=.14;else if(Math.abs(x-3.72)<.08)p[3]-=.14}}}
 const counterForwardShift=.97;
-const entranceCenter=new T.Vector3(-3,1.48,-2.66);
+const entranceCenter=new T.Vector3(-3*span,1.48,-2.66*span);
 // Group 104 contains both the table and the book. Its front starts at Blender -Y.
 const bookTableCenter=new T.Vector3(-.35,-.69,0);
-const bookTableDestination=new T.Vector3(.17,-2.17,0);
+const bookTableDestination=new T.Vector3(.17,-2.17-tableShift,0);
 const bookTableAngle=Math.atan2(-entranceCenter.z-bookTableDestination.y,entranceCenter.x-bookTableDestination.x)+Math.PI/2;
 const bookTableTransform=new T.Matrix4().makeTranslation(bookTableDestination.x,bookTableDestination.y,0)
   .multiply(new T.Matrix4().makeRotationZ(bookTableAngle))
@@ -96,8 +100,8 @@ function arrangeShop(){
     }
     if(asset.group===106){
       for(const placement of asset.placement_matrices){
-        placement[3]-=5.15;
-        placement[7]-=3.30;
+        placement[3]+=displayX-2.55;
+        placement[7]-=1.65+displayZ;
       }
     }
   }
@@ -171,6 +175,7 @@ function wallCopies(asset,bases){
   return bases.filter(m=>m.elements[12]>3.95).map(m=>opposite.clone().multiply(m));
 }
 
+const footprint=new T.Matrix4().makeScale(span,1,span);
 const shop=(await shopLoad).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
@@ -183,6 +188,10 @@ for(const mesh of shop.children){
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
   placements.forEach((base,index)=>{
+    // Bake the footprint into the floor, architecture and entrance matrices
+    // so picking and animated door parts remain in world coordinates.
+    if(asset.group<=63||asset.group===105||asset.group===109)base.premultiply(footprint);
+    if(asset.group===107)base.elements[12]+=cabinetShift;
     inst.setMatrixAt(index,base);
     registerCounterDrawer(batch,index,base);
     registerFixturePart(batch,index,base);
@@ -207,13 +216,13 @@ function closeBakery(){
       blocks.setMatrixAt(count++,transform);
     }
   }
-  scene.add(blocks);
+  shell.add(blocks);
   // Recessed mortar closes seams between the rounded bricks and the floor.
   const mortar=new T.MeshStandardMaterial({color:0xb59a89,roughness:1});
   function fill(x,y,z,w,h,d){
     const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),mortar);
     mesh.position.set(x,y,z);
-    scene.add(mesh);
+    shell.add(mesh);
   }
   fill(0,1.79,3.36,8.3,3.66,.3);
   fill(0,.01,3.12,8.3,.08,.3);
@@ -228,7 +237,7 @@ function closeBakery(){
       patch.setMatrixAt(2*row+i,transform);
     }
   }
-  scene.add(patch);
+  shell.add(patch);
   fill(-4.09,1.78,.05,.16,3.64,6.4);
   {
     const x=4.09,center=-1.55;
@@ -332,7 +341,7 @@ function createShelfDecor(){
   books(1.46,2.53,6,5);
 
   const shelves=flush(scene,'rear_wall_books_and_potions');
-  shelves.position.y=-.16;
+  shelves.position.set(0,-.16,3.08*(span-1));
 
   return function addCabinetShelfProps(cabinet){
     cabinet.updateMatrixWorld(true);
@@ -399,7 +408,7 @@ function createShelfDecor(){
   };
 }
 const addCabinetShelfProps=createShelfDecor();
-try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
+try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});cabinet.position.x+=cabinetShift;interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
 const moveClock=new T.Clock();
 // A single depth-tested sprite follows the current target, including moving parts.
 const markerCanvas=document.createElement('canvas');
@@ -427,10 +436,10 @@ const interactions=[
     mark:point=>point.set(bookTableDestination.x,1.54,-bookTableDestination.y),
     available:()=>batches.some(batch=>batch.asset.group===104),activate:openBook},
   {id:'entrance',label:'הדלת הראשית',x:entranceCenter.x,z:entranceCenter.z,range:1.11,activate:toggleEntrance,
-    mark:point=>point.set(-2.42,1.10,-2.61).applyMatrix4(doorSwing),
+    mark:point=>point.set(-2.42*span,1.10,-2.61*span).applyMatrix4(doorSwing),
     available:()=>batches.some(batch=>batch.asset.group===105)},
-  {id:'fixture-0',label:'כיפת הבית לדוגמה',x:-2.60,z:1.65,range:1.13,
-    mark:point=>point.set(-2.60,1.55+.69*fixtureMotion[0].amount,1.65),
+  {id:'fixture-0',label:'כיפת הבית לדוגמה',x:displayX,z:displayZ,range:1.13,
+    mark:point=>point.set(displayX,1.55+.69*fixtureMotion[0].amount,displayZ),
     available:()=>fixtureMotion[0].items.length>0,activate:()=>toggleFixture(fixtureMotion[0])},
   {id:'counter-drawer',label:'פתיחה או סגירה של מגירה',x:1.15,z:-.59,range:.91,drawerPicker:true,
     mark:(point,slot)=>point.set(1.15,.46+.29*slot,-1.49+counterForwardShift+counterDrawers[slot].offset),
@@ -443,8 +452,8 @@ const interactions=[
     activate:()=>toggleFixture(fixtureMotion[index+1])
   })),
   ...drawers.map((drawer,index)=>({
-    id:drawer.name,label:'מגירת המדפים '+(index+1),x:3.13,z:drawer.position.z,range:.75,
-    mark:point=>point.set(3.07+drawer.position.x-drawer.userData.closedX,.38,drawer.position.z),
+    id:drawer.name,label:'מגירת המדפים '+(index+1),x:3.13+cabinetShift,z:drawer.position.z,range:.75,
+    mark:point=>point.set(3.07+cabinetShift+drawer.position.x-drawer.userData.closedX,.38,drawer.position.z),
     activate:()=>toggleShelfDrawer(drawer)
   }))
 ];
@@ -470,7 +479,7 @@ function toggleEntrance(){
 // Recreate make_door()'s nested root → pivot → leaf transform.  The root has
 // non-uniform scale, so a global-world rotation separates the panel visually.
 const doorLeafParts=new Set(Array.from({length:52},(_,i)=>`group105-prototype${40+i}`));
-let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3,.06,-2.84),new T.Quaternion(),new T.Vector3(1.23,1.19,1.12)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
+let doorOpen=false,doorAngle=0;const doorRotation=new T.Matrix4(),doorRoot=new T.Matrix4().compose(new T.Vector3(-3*span,.06,-2.84*span),new T.Quaternion(),new T.Vector3(1.23*span,1.19,1.12*span)),doorRootInverse=doorRoot.clone().invert(),doorPivot=new T.Matrix4().makeTranslation(-.45,.025,0),doorPivotInverse=doorPivot.clone().invert(),doorSwing=new T.Matrix4();
 const doorBatches=batches.filter(batch=>doorLeafParts.has(batch.asset.id));
 const doorMatrix=new T.Matrix4();
 function updateDoor(dt){

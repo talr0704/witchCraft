@@ -1,3 +1,4 @@
+import {span,cabinetShift,tableShift,displayX,displayZ} from './layout.js';
 import * as T from 'three';
 import {createBakerGestures} from './baker-gestures.js';
 
@@ -11,14 +12,14 @@ const directions={
 // Footprints in shop coordinates, independent of visual quality and animation.
 const obstacles=[
   [-1.90,1.90,-1.65,-.65], // counter
-  [-.66,.99,1.44,2.89], // book table
-  [-3.16,-1.89,1.15,2.13], // Best Seller display and sign
-  [3.07,3.78,-.91,1.05] // tall cabinet
+  [-.66,.99,1.44+tableShift,2.89+tableShift], // book table
+  [displayX-.56,displayX+.71,displayZ-.5,displayZ+.48], // Best Seller display and sign
+  [3.07+cabinetShift,3.78+cabinetShift,-.91,1.05] // tall cabinet
 ];
 const radius=.18;
 
 function isWalkable(x,z){
-  return x>=-3.47&&x<=3.45&&z>=-2.48&&z<=2.95&&
+  return x>=-3.47*span&&x<=3.45*span&&z>=-2.48*span&&z<=2.95*span&&
     !obstacles.some(([left,right,back,front])=>
       x>left-radius&&x<right+radius&&z>back-radius&&z<front+radius);
 }
