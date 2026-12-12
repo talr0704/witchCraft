@@ -1,7 +1,7 @@
-import {span,depth,cabinetShift,tableShift,displayX,displayZ} from './layout.js?v=2';
+import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createNightTown,townWindowMaterial} from './night-town.js?v=5';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
-import {createBakerPlayer} from './baker-player.js?v=5';
+import {createBakerPlayer} from './baker-player.js?v=6';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -52,8 +52,7 @@ function resizeView(){
 }
 addEventListener('resize',resizeView);
 resizeView();
-// Local Z coordinates of the first two timber arch peaks, left to right.
-const windowCenters=[1.95,-.05];
+
 const shell=new T.Group();
 shell.scale.set(span,1,depth);
 scene.add(shell);
@@ -84,7 +83,15 @@ const entranceCenter=new T.Vector3(-3*span,1.48,-2.66*depth);
 // Group 104 contains both the table and the book. Its front starts at Blender -Y.
 const bookTableCenter=new T.Vector3(-.35,-.69,0);
 const bookTableDestination=new T.Vector3(.17,-2.17-tableShift,0);
-const bookTableAngle=Math.atan2(-entranceCenter.z-bookTableDestination.y,entranceCenter.x-bookTableDestination.x)+Math.PI/2;
+const bookTableAngle=Math.PI;
+// Scale only the covers, pages and binding around the lower contact with the sloped stand.
+const bookPivot=new T.Vector3(-.35,-.31,1.417);
+const shrinkBook=new T.Matrix4().makeTranslation(bookPivot)
+  .multiply(new T.Matrix4().makeScale(.9,.9,.9))
+  .multiply(new T.Matrix4().makeTranslation(bookPivot.clone().negate()));
+const displayTransform=new T.Matrix4().makeTranslation(displayX,-displayZ,0)
+  .multiply(new T.Matrix4().makeRotationZ(Math.PI/2))
+  .multiply(new T.Matrix4().makeTranslation(-2.55,-1.65,0));
 const bookTableTransform=new T.Matrix4().makeTranslation(bookTableDestination.x,bookTableDestination.y,0)
   .multiply(new T.Matrix4().makeRotationZ(bookTableAngle))
   .multiply(new T.Matrix4().makeTranslation(-bookTableCenter.x,-bookTableCenter.y,0));
@@ -97,15 +104,12 @@ function arrangeShop(){
     if(asset.group===103){
       for(const placement of asset.placement_matrices)placement[7]-=counterForwardShift;
     }
-    if(asset.group===104){
+    if(asset.group===104||asset.group===106){
+      const part=Number(asset.id.split('prototype')[1]);
+      const transform=asset.group===106?displayTransform:bookTableTransform.clone();
+      if(asset.group===104&&part>=26&&part<=103)transform.multiply(shrinkBook);
       asset.placement_matrices=asset.placement_matrices.map(placement=>
-        bookTableTransform.clone().multiply(new T.Matrix4().set(...placement)).transpose().toArray());
-    }
-    if(asset.group===106){
-      for(const placement of asset.placement_matrices){
-        placement[3]+=displayX-2.55;
-        placement[7]-=1.65+displayZ;
-      }
+        transform.clone().multiply(new T.Matrix4().set(...placement)).transpose().toArray());
     }
   }
 }
