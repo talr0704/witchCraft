@@ -170,6 +170,8 @@ const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
   const part=Number(asset.id.split('prototype')[1]);
+  // Mirror the entrance's central arch and both pitched rafters.
+  if(part>=61&&part<=68)return bases.map(m=>opposite.clone().multiply(m));
   if(part>=82&&part<=123){
     return windowCenters.flatMap(center=>bases.map(base=>{
       const copy=opposite.clone().multiply(base);
@@ -183,6 +185,9 @@ function wallCopies(asset,bases){
 }
 
 const footprint=new T.Matrix4().makeScale(span,1,depth);
+// Keep the entrance end fixed and run the planks under the rear bricks.
+const floorFit=footprint.clone().multiply(new T.Matrix4().makeTranslation(0,0,.075))
+  .multiply(new T.Matrix4().makeScale(1,1,1.025));
 const shop=(await shopLoad).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
@@ -202,7 +207,7 @@ for(const mesh of shop.children){
       base.elements[12]*=span;
       base.elements[14]*=depth;
     }else if(asset.group<=63||asset.group===105||asset.group===109){
-      base.premultiply(footprint);
+      base.premultiply(asset.group>=5&&asset.group<=34?floorFit:footprint);
     }
     if(asset.group===107){
       base.elements[12]+=cabinetShift;
@@ -241,7 +246,13 @@ function closeBakery(){
     shell.add(mesh);
   }
   fill(0,1.79,3.36,8.3,3.66,.3);
-  fill(0,.01,3.12,8.3,.08,.3);
+  // Behind the glazing and the doorway, never in front of their scenery.
+  fill(0,1.77,-3.21,8.3,3.6,.12);
+  fill(4.19,1.78,.05,.08,3.64,6.4);
+  const underlay=new T.Mesh(new T.BoxGeometry(8.17,.04,6.18),
+    new T.MeshStandardMaterial({color:0x85412a}));
+  underlay.position.set(0,-.035,.07);
+  shell.add(underlay);
   // The panes and their scenery sit just inside the brick face. Close the
   // original opening behind them, including the strip exposed by the shift.
   const patch=new T.InstancedMesh(brick.geometry,brick.material,44);
@@ -270,18 +281,48 @@ function closeBakery(){
   }
   shell.add(patch);
 
-  // Turn the existing side cornice inward and fit it between the side beams.
-  const source=batches.find(b=>b.asset.id==='group36-prototype81').inst;
-  const beam=new T.Mesh(source.geometry,source.material);
-  source.getMatrixAt(0,transform);
-  beam.matrix.makeTranslation(0,0,3.04)
-    .multiply(new T.Matrix4().makeScale(4/3,1,span/depth))
-    .multiply(new T.Matrix4().makeRotationY(-Math.PI/2))
-    .multiply(new T.Matrix4().makeTranslation(-3.72,0,0))
-    .multiply(footprint.clone().invert()).multiply(transform);
-  beam.matrixAutoUpdate=false;
-  beam.name='Rear timber cornice';
-  shell.add(beam);
+  // Close each gable behind the rafters with progressively shorter brick courses.
+  const gable=new T.Shape();
+  gable.moveTo(-4.15,3.48);
+  gable.lineTo(4.15,3.48);
+  gable.lineTo(4.15,3.72);
+  gable.lineTo(0,4.75);
+  gable.lineTo(-4.15,3.72);
+  const backing=new T.ShapeGeometry(gable);
+  const courses=[12,9,5,1];
+  const upperCount=2*courses.reduce((sum,n)=>sum+n,0);
+  const upper=new T.InstancedMesh(brick.geometry,brick.material,upperCount+36);
+  let index=0;
+  for(const z of [-3,3.23]){
+    const face=new T.Mesh(backing,mortar);
+    face.rotation.y=z>0?Math.PI:0;
+    face.position.z=z+Math.sign(z)*.04;
+    shell.add(face);
+    courses.forEach((size,row)=>{
+      for(let col=0;col<size;col++){
+        transform.makeTranslation((col-(size-1)/2)*.68,3.7+row*.35,z);
+        upper.setMatrixAt(index++,transform);
+      }
+    });
+  }
+  // Recessed infill behind the curved window shoulders. The glass is at
+  // z=-2.75 and the open-door panorama at -2.92, closer than these bricks.
+  for(let row=0;row<6;row++){
+    for(let col=0;col<6;col++){
+      transform.makeTranslation((col-2.5)*.68+(row%2)*.2,1.95+.35*row,-3.12);
+      upper.setMatrixAt(index++,transform);
+    }
+  }
+  shell.add(upper);
+  // Two warm timber slopes meet along the ridge above the arch.
+  const roof=new T.BoxGeometry(Math.hypot(4.24,1.06)+.05,.12,6.7);
+  const oak=new T.MeshStandardMaterial({color:0xb67551,roughness:.87});
+  for(const side of [-1,1]){
+    const slope=new T.Mesh(roof,oak);
+    slope.position.set(side*2.12,4.25,.08);
+    slope.rotation.z=-side*Math.atan(.25);
+    shell.add(slope);
+  }
   fill(-4.09,1.78,.05,.16,3.64,6.4);
   {
     const x=4.09,center=-1.55;
@@ -385,6 +426,7 @@ function createShelfDecor(){
   books(1.46,2.53,6,5);
 
   const shelves=flush(scene,'rear_wall_books_and_potions');
+  shelves.scale.x=.83; // Clear the two carved arch feet.
   shelves.position.set(0,-.16,3.08*(depth-1));
 
   return function addCabinetShelfProps(cabinet){
