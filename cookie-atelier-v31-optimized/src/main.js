@@ -22,7 +22,10 @@ controls.enableZoom=true;
 controls.minDistance=3.6;
 controls.maxDistance=4.55;
 controls.zoomSpeed=.65;
-controls.minPolarAngle=controls.maxPolarAngle=Math.PI/2;
+controls.minPolarAngle=T.MathUtils.degToRad(68);
+controls.maxPolarAngle=T.MathUtils.degToRad(104);
+controls.rotateSpeed=.55;
+controls.dampingFactor=.12;
 const offset=new T.Vector3(),look=new T.Vector3();
 let violet,followScale=1;
 function updateCamera(dt=0){
