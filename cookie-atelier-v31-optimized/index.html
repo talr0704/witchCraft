@@ -14,7 +14,7 @@ canvas{display:block;touch-action:none}
 @media(pointer:coarse){#violet-pad{display:grid}#violet-shortcut{display:none}}
 #violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
 #shop-coins{font-weight:800;color:#783f43}
-</style>
+</style><link rel="stylesheet" href="./src/messages.css?v=1">
 <p id="shop-loading" dir="rtl" role="status">החנות נפתחת…</p>
 <section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
 <div id="violet-pad">
@@ -25,7 +25,7 @@ canvas{display:block;touch-action:none}
 </div>
 <div id="violet-actions"><select id="violet-drawer" aria-label="בחירת מגירה" hidden>
 <option value="0">מגירה תחתונה</option><option value="1">מגירה אמצעית</option><option value="2">מגירה עליונה</option>
-</select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><span id="violet-shortcut" aria-hidden="true">· רווח</span></button></div>
+</select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><kbd id="violet-shortcut" aria-hidden="true">רווח</kbd></button></div>
 </section>
 <dialog id="shop-orders" dir="rtl" lang="he" aria-label="ספר ההזמנות">
 <div class="book-spread">

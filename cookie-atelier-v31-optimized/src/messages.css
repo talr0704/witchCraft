@@ -1,0 +1,97 @@
+/* The plaque grows with the text. The glass and wood fittings stay at a fixed scale. */
+#shop-loading,#violet-controls #violet-interact,#shop-orders #shop-order-feedback {
+  box-sizing:border-box;
+  position:relative;
+  isolation:isolate;
+  color:#fff4d9;
+  font:700 16px/1.45 Heebo,system-ui,sans-serif;
+  text-shadow:0 2px 1px #351125;
+  text-align:center;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  padding:10px 38px 10px 23px;
+  border:2px solid #421b27;
+  border-radius:16px 22px 22px 16px;
+  background:
+    radial-gradient(ellipse at 50% 0%,#a9456866,transparent 85%) padding-box,
+    linear-gradient(#562139,#652647 52%,#491832) padding-box;
+  box-shadow:inset 0 0 0 1px #ffd69c,inset 0 0 0 4px #954431,
+    inset 0 0 0 5px #e4a15b,inset 0 4px 9px 3px #300f28,
+    0 2px 0 #582638,0 5px 9px #260c2359;
+}
+#shop-loading::before,#violet-interact::before,#shop-order-feedback::before {
+  content:"";
+  position:absolute;
+  right:-10px;
+  top:50%;
+  transform:translateY(-50%);
+  width:42px;
+  height:48px;
+  background:url(./rosette.svg) center/contain no-repeat;
+  pointer-events:none;
+}
+#shop-loading::after,#violet-interact::after,#shop-order-feedback::after {
+  content:"";
+  position:absolute;
+  left:9px;
+  top:50%;
+  width:8px;
+  height:8px;
+  transform:translateY(-50%) rotate(45deg);
+  border:1px solid #411425;
+  background:linear-gradient(135deg,#fff7bd,#ed9c52 55%,#a14229);
+  box-shadow:0 0 0 1px #f0bc74;
+}
+#shop-loading {
+  position:fixed;
+  width:max-content;
+  max-width:calc(100vw - 44px);
+}
+#violet-controls {
+  right:max(24px,env(safe-area-inset-right));
+  max-width:calc(100vw - 48px);
+  grid-template-columns:minmax(0,1fr);
+  justify-items:start;
+}
+#violet-actions {
+  max-width:100%;
+  flex-direction:row-reverse;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  gap:10px;
+}
+#violet-controls #violet-interact {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  cursor:pointer;
+  max-width:100%;
+}
+#violet-interact:hover {filter:brightness(1.1)}
+#violet-interact:active {transform:translateY(2px)}
+#violet-controls #violet-shortcut {
+  flex:none;
+  margin:0;
+  opacity:1;
+  color:#552435;
+  background:linear-gradient(#fff5d3,#f5c289);
+  border:1px solid #f5d099;
+  border-radius:6px;
+  box-shadow:inset 0 1px white,0 2px #b2653a,0 3px 2px #331127;
+  padding:0 8px;
+  font:700 13px/1.55 Heebo,system-ui,sans-serif;
+  text-shadow:none;
+}
+#violet-controls #violet-drawer {
+  background:#502038;
+  color:#fff0cb;
+  border:2px solid #edb671;
+  border-radius:10px;
+  padding:7px;
+}
+#shop-orders #shop-order-feedback {font-size:14px;margin:10px 10px 6px 0}
+@media(max-width:520px){
+  #violet-actions {flex-direction:column;align-items:flex-start}
+  #violet-controls #violet-interact {font-size:14px;gap:7px}
+}

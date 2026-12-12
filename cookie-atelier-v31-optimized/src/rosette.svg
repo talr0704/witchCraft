@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 72">
+ <defs>
+  <linearGradient id="brass" x2=".25" y2="1">
+   <stop stop-color="#fffada"/><stop offset=".21" stop-color="#ffd382"/><stop offset=".5" stop-color="#c46a32"/><stop offset=".72" stop-color="#ffcb68"/><stop offset="1" stop-color="#8b3921"/>
+  </linearGradient>
+  <linearGradient id="wood" x2="0" y2="1">
+   <stop stop-color="#eea16c"/><stop offset=".25" stop-color="#ad5340"/><stop offset=".8" stop-color="#722e32"/><stop offset="1" stop-color="#481b2a"/>
+  </linearGradient>
+  <radialGradient id="glass" cy=".26" r=".75">
+   <stop stop-color="#ffe4b2"/><stop offset=".46" stop-color="#ff99b0"/><stop offset="1" stop-color="#a33785"/>
+  </radialGradient>
+  <path id="petal" d="M32 36C28 32 22 30 24 24Q25 21 32 16Q39 21 40 24C42 30 36 32 32 36Z" fill="url(#glass)" stroke="#31132b" stroke-width="2.4"/>
+  <g id="leaf">
+   <use href="#petal"/>
+   <path d="M25 26Q25 23 32 18Q39 23 39 26" fill="none" stroke="#ffdc84" stroke-width="1.5"/>
+   <path d="M27 27Q26 24 32 21Q29 26 27 27" fill="#fff5e0"/>
+  </g>
+ </defs>
+ <path d="M32 2Q36 8 46 10Q57 12 58 23L63 36L58 49Q57 60 46 62Q36 64 32 70Q28 64 18 62Q7 60 6 49L1 36L6 23Q7 12 18 10Q28 8 32 2Z" fill="url(#wood)" stroke="#391327" stroke-width="2"/>
+ <circle cx="32" cy="36" r="25" fill="#402039" stroke="#532325" stroke-width="6"/>
+ <circle cx="32" cy="36" r="25" fill="none" stroke="url(#brass)" stroke-width="4"/>
+ <path d="M16 20L32 26L48 20L42 36L48 52L32 46L16 52L22 36Z" fill="#8652a2" stroke="#e8a658"/>
+ <use href="#leaf"/><use href="#leaf" transform="rotate(90 32 36)"/><use href="#leaf" transform="rotate(180 32 36)"/><use href="#leaf" transform="rotate(270 32 36)"/>
+ <path d="M32 26Q33 35 42 36Q33 37 32 46Q31 37 22 36Q31 35 32 26" fill="#fff7bd" stroke="#a5542a" stroke-width="1.3"/>
+ <path d="M32 5L35 9L32 12L29 9ZM32 60L35 63L32 67L29 63Z" fill="#ffe098"/>
+</svg>
