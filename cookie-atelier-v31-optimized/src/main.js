@@ -1,5 +1,5 @@
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
-import {createNightTown,townWindowMaterial} from './night-town.js?v=5';
+import {createNightTown,townWindowMaterial} from './night-town.js?v=6';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
 import {createBakerPlayer} from './baker-player.js?v=6';
 import * as T from 'three';
@@ -56,7 +56,7 @@ resizeView();
 const shell=new T.Group();
 shell.scale.set(span,1,depth);
 scene.add(shell);
-const doorway=createNightTown(shell,windowCenters);
+const doorway=createNightTown(shell);
 const batches=[];
 const shopLoad=loader.loadAsync('./shop.glb?v=1');
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
@@ -191,7 +191,7 @@ for(const mesh of shop.children){
   const asset=mesh.userData.shopAsset;
   const bases=asset.placement_matrices.map(matrix);
   const placements=bases.concat(wallCopies(asset,bases));
-  const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material),placements.length);
+  const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material,asset.id,mesh.geometry,placements),placements.length);
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
   placements.forEach((base,index)=>{
