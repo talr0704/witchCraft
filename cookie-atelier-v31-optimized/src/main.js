@@ -190,7 +190,13 @@ for(const mesh of shop.children){
   placements.forEach((base,index)=>{
     // Bake the footprint into the floor, architecture and entrance matrices
     // so picking and animated door parts remain in world coordinates.
-    if(asset.group<=63||asset.group===105||asset.group===109)base.premultiply(footprint);
+    if(supportColumnParts.has(asset.id)){
+      // Move each column to its enlarged bay without stretching its profile.
+      base.elements[12]*=span;
+      base.elements[14]*=depth;
+    }else if(asset.group<=63||asset.group===105||asset.group===109){
+      base.premultiply(footprint);
+    }
     if(asset.group===107){
       base.elements[12]+=cabinetShift;
       base.elements[14]+=2*(depth-span);
