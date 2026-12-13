@@ -2,7 +2,8 @@
 body{margin:0;background:#343047;font:14px Heebo,system-ui,sans-serif;color:#572d43}
 canvas{display:block;touch-action:none}
 [hidden]{display:none!important}
-#shop-loading{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;z-index:2;color:#fff6e5;background:#542e4790;padding:.6em 1em;border-radius:18px}
+#atelier-startup{position:fixed;inset:0;z-index:2147483647;background:black;color:#efd8b0;display:grid;place-content:center;text-align:center}
+#atelier-startup iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 #violet-controls{position:fixed;z-index:2;inset:auto max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) auto;display:grid;gap:8px;justify-items:end;pointer-events:none}
 #violet-actions{display:flex;gap:6px;align-items:center}
 #violet-controls button,#violet-controls select{pointer-events:auto;font:700 14px Heebo,system-ui,sans-serif;color:#fae5c1;background:#64394cea;border:1px solid #d6a577;border-radius:16px;padding:6px 11px;touch-action:none}
@@ -15,7 +16,10 @@ canvas{display:block;touch-action:none}
 #violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
 #shop-coins{font-weight:800;color:#783f43}
 </style><link rel="stylesheet" href="./src/messages.css?v=1">
-<p id="shop-loading" dir="rtl" role="status">החנות נפתחת…</p>
+<div id="atelier-startup" dir="rtl" role="status">
+  <iframe title="החנות נפתחת…" sandbox="allow-scripts" src="./loading.html"></iframe>
+  <div hidden>טעינת המשחק נכשלה. <button onclick="location.reload()">נסי שוב</button></div>
+</div>
 <section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
 <div id="violet-pad">
 <button type="button" data-direction="ArrowUp" aria-label="קדימה">↑</button>
@@ -52,5 +56,15 @@ canvas{display:block;touch-action:none}
 </div>
   <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
 </dialog>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module" src="./src/main.js?v=room-7"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
+const screen = document.querySelector('#atelier-startup');
+try {
+  await import('./src/main.js?v=library-2');
+  requestAnimationFrame(() => screen.remove());
+} catch (error) {
+  console.error('Game startup failed', error);
+  screen.querySelector('iframe').remove();
+  screen.querySelector('div').hidden = false;
+}
+</script>
 

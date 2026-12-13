@@ -1,5 +1,5 @@
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
-import {createNightTown,townWindowMaterial} from './night-town.js?v=6';
+import {createNightTown,townWindowMaterial,townReady} from './night-town.js?v=7';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=default-player-1';
 import {createBakerPlayer} from './baker-player.js?v=6';
 import * as T from 'three';
@@ -58,7 +58,7 @@ shell.scale.set(span,1,depth);
 scene.add(shell);
 const doorway=createNightTown(shell);
 const batches=[];
-const shopLoad=loader.loadAsync('./shop.glb?v=1');
+const shopLoad=Promise.all([loader.loadAsync('./shop.glb?v=1'),townReady]);
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
 // from family-103's captured hierarchy to optimized prototype + instance IDs.
@@ -170,8 +170,8 @@ const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
   const part=Number(asset.id.split('prototype')[1]);
-  // Mirror the entrance's central arch and both pitched rafters.
-  if(part>=61&&part<=68)return bases.map(m=>opposite.clone().multiply(m));
+  // Mirror only the pitched rafters. Keep the entrance arch off the library wall.
+  if(part>=67&&part<=68)return bases.map(m=>opposite.clone().multiply(m));
   if(part>=82&&part<=123){
     return windowCenters.flatMap(center=>bases.map(base=>{
       const copy=opposite.clone().multiply(base);
@@ -188,7 +188,7 @@ const footprint=new T.Matrix4().makeScale(span,1,depth);
 // Keep the entrance end fixed and run the planks under the rear bricks.
 const floorFit=footprint.clone().multiply(new T.Matrix4().makeTranslation(0,0,.075))
   .multiply(new T.Matrix4().makeScale(1,1,1.025));
-const shop=(await shopLoad).scene;
+const shop=(await shopLoad)[0].scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
 arrangeShop();
@@ -426,7 +426,7 @@ function createShelfDecor(){
   books(1.46,2.53,6,5);
 
   const shelves=flush(scene,'rear_wall_books_and_potions');
-  shelves.scale.x=.83; // Clear the two carved arch feet.
+  shelves.scale.x=.83;
   shelves.position.set(0,-.16,3.08*(depth-1));
 
   return function addCabinetShelfProps(cabinet){
@@ -494,7 +494,7 @@ function createShelfDecor(){
   };
 }
 const addCabinetShelfProps=createShelfDecor();
-try{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});cabinet.position.x+=cabinetShift;interactive.add(cabinet)}catch(error){console.error('Cabinet failed to load',error)}
+{const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});cabinet.position.x+=cabinetShift;interactive.add(cabinet)}
 const moveClock=new T.Clock();
 // A single depth-tested sprite follows the current target, including moving parts.
 const markerCanvas=document.createElement('canvas');
@@ -622,7 +622,6 @@ renderer.domElement.addEventListener('pointerup',event=>{
   bakerPlayer.activatePointer(pickInteraction(event.clientX,event.clientY));
 });
 async function loadBaker(){
-  try{
     const {scene:baker,animations}=await loader.loadAsync('../optimized-assets/characters/violet-player.glb');
     baker.name='Violet Charmbrew';
     baker.updateMatrixWorld(true);
@@ -640,13 +639,8 @@ async function loadBaker(){
     bakerPlayer.attach(actor,animations);
     violet=actor;
     scene.add(actor);
-    document.querySelector("#shop-loading").hidden=true;
-  }catch(error){
-    console.warn('Baker failed to load',error);
-    document.querySelector('#shop-loading').textContent='ויולט לא נטענה. אפשר לנסות לרענן את המשחק.';
-  }
 }
-loadBaker();
+await loadBaker();
 const drawerMatrix=new T.Matrix4();
 function updateDrawers(dt){
   const blend=1-Math.exp(-8*dt);
@@ -669,7 +663,7 @@ function updateDrawers(dt){
   }
 }
 
-renderer.setAnimationLoop(()=>{
+function renderFrame(){
   const dt=Math.min(.1,moveClock.getDelta());
   bakerPlayer.update(dt);
   updateFixtures(dt);
@@ -677,4 +671,6 @@ renderer.setAnimationLoop(()=>{
   updateCamera(dt);
   updateDrawers(dt);
   renderer.render(scene,camera);
-});
+}
+renderFrame();
+renderer.setAnimationLoop(renderFrame);

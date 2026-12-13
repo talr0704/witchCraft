@@ -1,6 +1,10 @@
 import * as T from 'three';
 
-const map=new T.TextureLoader().load(new URL('../town.png?v=enchanted',import.meta.url).href);
+const map=new T.Texture();
+export const townReady=new T.ImageLoader().loadAsync(new URL('../town.png?v=enchanted',import.meta.url).href).then(image=>{
+  map.image=image;
+  map.needsUpdate=true;
+});
 map.colorSpace=T.SRGBColorSpace;
 
 // The doorway is the only independent backdrop. Windows use the actual
