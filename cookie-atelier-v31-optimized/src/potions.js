@@ -1,7 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
-export function decorate(scene,z){
+export function decorate(scene,z,candleLight=new T.PointLight(0xffab46,0,.68)){
   const root=new T.Group();
   root.name='Potion counter';
   root.position.set(0,1.365,z);
@@ -51,12 +51,27 @@ export function decorate(scene,z){
     detail(color,0,0,.19,.59,.11,.029);
     detail(gold,0,0,.206,.135,.013,.012);
   });
+  // Shared feathered glow for both flames, with independent flicker.
+  const halo=document.createElement('canvas');
+  halo.width=halo.height=64;
+  const pen=halo.getContext('2d'),gradient=pen.createRadialGradient(32,32,0,32,32,32);
+  for(const [radius,alpha] of [[0,1],[.23,.48],[.55,.11],[1,0]]){
+    gradient.addColorStop(radius,'rgba(255,255,255,'+alpha+')');
+  }
+  pen.fillStyle=gradient;
+  pen.fillRect(0,0,64,64);
+  const glows=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({
+    map:new T.CanvasTexture(halo),color:0xffa438,opacity:.64,transparent:true,
+    depthWrite:false,blending:T.AdditiveBlending,toneMapped:false
+  }),2);
+  const tips=[];
   for(const [x,h,d] of [[-1.62,.37,-.09],[-1.55,.23,.13]]){
     anchor(x,d);
     band(gold,x,.019,d,.106,.018);
     vessel(0xffdfa0,x,0,d,[[.078,.015],[.078,h],[.059,h+.009],[0,h-.008]],12);
     for(let i=0;i<3;i++)oval(paper,x+.073*Math.sin(i-1),h-.022,d+.073*Math.cos(i-1),.014,.03+i*.013,.015);
-    oval(0xffbd39,x,h+.068,d,.027,.072,.027,0,-.12,true);
+    tips.push(new T.Vector3(x,(h+.068)*size,d));
+    oval(0xffd46a,x,h+.068,d,.027,.072,.027,0,-.12,true);
   }
   anchor(-1.03,.26);
   put(new T.CylinderGeometry(.053,.053,.5,12),paper,-1.03,.055,.26,1,1,1,0,1.48);
@@ -141,10 +156,23 @@ export function decorate(scene,z){
   steam.boundingSphere=new T.Sphere(new T.Vector3(0,.8,0),1);
   bubbles.boundingSphere=steam.boundingSphere;
   kettle.add(steam);
+  candleLight.position.lerpVectors(tips[0],tips[1],.5).add(root.position);
+  if(!candleLight.parent)scene.add(candleLight);
+  glows.boundingSphere=new T.Sphere(tips[0].clone(),.65);
+  root.add(glows);
   scene.add(root);
   return (t,camera)=>{
     root.visible=camera.position.distanceToSquared(root.position)<49;
-    if(!root.visible)return;
+    if(!root.visible){candleLight.intensity=0;return;}
+    let warmth=0;
+    for(let i=0;i<tips.length;i++){
+      const pulse=1+.052*Math.sin(t*5.4+i*2)+.032*Math.sin(t*11.3+i);
+      warmth+=pulse;
+      scale.set(.34,.39,1).multiplyScalar(pulse);
+      glows.setMatrixAt(i,m.compose(tips[i],camera.quaternion,scale));
+    }
+    glows.instanceMatrix.needsUpdate=true;
+    candleLight.intensity=.032*warmth;
     for(let i=0;i<10;i++){
       const f=(t*.56+i*.37)%1,r=(i%2?.037:.018)*Math.sin(f*Math.PI);
       m.makeScale(r,r,r).setPosition(.213*Math.sin(i*4+t*.4),.49+f*f*(i%2?.13:.55),.14*Math.cos(i*7));

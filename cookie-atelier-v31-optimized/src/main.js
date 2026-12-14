@@ -721,10 +721,13 @@ function updateDrawers(dt){
   }
 }
 
+// Register before the first render to avoid recompiling the shop shaders.
+const candleLight=new T.PointLight(0xffab46,0,.68);
+scene.add(candleLight);
 let animateBrew;
 window.addEventListener("shop-ready",()=>{
-  import("./potions.js?v=3").then(({decorate})=>{
-    animateBrew=decorate(scene,-2.12+counterForwardShift);
+  import("./potions.js?v=4").then(({decorate})=>{
+    animateBrew=decorate(scene,-2.12+counterForwardShift,candleLight);
   }).catch(error=>console.warn("Counter decorations unavailable",error));
 },{once:true});
 function renderFrame(){
