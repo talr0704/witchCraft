@@ -1,8 +1,7 @@
-import {coinText,firstOrder,receipts,balanceFor,review,saveKey} from './order-progress.js?v=2';
+import {coinText,firstOrder,receipts,review,saveKey} from './order-progress.js?v=2';
 import {shopCatalog,shopRequirements} from './shop-catalog.js';
 
 const book=document.querySelector('#shop-orders');
-const balance=document.querySelector('#shop-coins');
 const portrait=document.querySelector('#shop-order-portrait');
 const feedback=document.querySelector('#shop-order-feedback');
 const build=document.querySelector('#build-shop-order');
@@ -16,8 +15,6 @@ let celebrationPending=false;
 
 function refreshBook(){
   const delivered=receipts();
-  const coins=balanceFor([...shopCatalog,firstOrder]);
-  balance.textContent=coinText(coins);
   if(!book.open)return;
 
   const order=shopCatalog[index];
