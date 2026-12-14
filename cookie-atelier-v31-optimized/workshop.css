@@ -1,8 +1,8 @@
 :root{--board:clamp(284px,24vw,372px);--ink:#512718;--paper:linear-gradient(115deg,#ffe4bb,#fff3d9 55%,#f6ce96);--edge:0 0 0 2px #572918,0 0 0 4px #bc7c40,0 0 0 7px #62311e,0 0 0 9px #331823,0 10px 16px #260b18aa}
 body{background:#371a26;color:var(--ink);font:16px Arial,sans-serif}
-body:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 63%,#270d1b88),url(workshop.webp?v=2) center 18%/cover}
+body:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 63%,#270d1b88),url(workshop.webp?v=3) center 18%/cover}
 #studio{position:absolute;inset:0 calc(var(--board) + 36px) 0 0;overflow:hidden;isolation:isolate}
-#studio:before{content:"";position:absolute;inset:0 -5%;background:url(workshop.webp?v=2) center 3%/100% 141% no-repeat;z-index:-1}
+#studio:before{content:"";position:absolute;inset:0 -5%;background:url(workshop.webp?v=3) center 3%/100% 141% no-repeat;z-index:-1}
 #studio canvas{position:absolute;inset:0;filter:drop-shadow(1px 4px 3px #54211140)}
 header,#tray,#order-balance,#order-board,#finish-dialog{background:var(--paper);border:2px solid #fff6dc;box-shadow:var(--edge);border-radius:12px}
 header{top:20px;left:calc((100% - var(--board) - 36px)/2);right:auto;translate:-50% 0;width:max-content;max-width:calc(100% - var(--board) - 365px);text-align:center;padding:9px 19px;pointer-events:none}
