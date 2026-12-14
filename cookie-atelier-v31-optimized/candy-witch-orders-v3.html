@@ -116,7 +116,8 @@ const orbit = new OrbitControls(camera,renderer.domElement);
 orbit.target.set(0,1.95,0);
 orbit.minDistance=5;
 orbit.maxDistance=24;
-orbit.maxPolarAngle=Math.PI*.49;
+// The illustrated worktop has a fixed perspective. Turn the house like a turntable.
+orbit.minPolarAngle=orbit.maxPolarAngle=Math.PI/2-Math.atan2(3.35,Math.hypot(5.85,8.35));
 orbit.enablePan=false;
 orbit.enableRotate=false;
 orbit.touches.ONE=T.TOUCH.ROTATE;
@@ -1591,6 +1592,17 @@ const fill=new T.DirectionalLight('#fff7eb',.65);
 fill.position.set(5,4,-5);
 scene.add(fill);
 const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.ShadowMaterial({opacity:.32}));
+// Fade the floor shadow before the painted table edges, independent of yaw.
+ground.material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec4 tableClip;\n'+shader.vertexShader.replace(
+    '#include <project_vertex>', '#include <project_vertex>\n tableClip=gl_Position;');
+  shader.fragmentShader='varying vec4 tableClip;\n'+shader.fragmentShader.replace(
+    '#include <tonemapping_fragment>', `
+      vec2 uv=tableClip.xy/tableClip.w*.5+.5;
+      float edge=abs(uv.x-.5)/.38+abs(uv.y-.28)/.235;
+      gl_FragColor.a*=1.-smoothstep(.73,1.,edge);
+      #include <tonemapping_fragment>`);
+};
 ground.rotation.x=-Math.PI/2;
 ground.receiveShadow=true;
 scene.add(ground);
@@ -1822,11 +1834,11 @@ function refresh() {
     for(const [id,[label]] of Object.entries(creamColors)) ui.parts.append(button(label,id));
   }
   let hint;
-  if(reference) hint='גררי לסיבוב, גללי או צבטי לזום. גררי עם הלחצן הימני או Shift כדי להזיז בתצוגה.';
-  else if(finished) hint='גררי לסיבוב וגללי או צבטי כדי להתקרב.';
+  if(reference) hint='גררי לצדדים לסיבוב, גללי או צבטי לזום. גררי עם הלחצן הימני או Shift כדי להזיז בתצוגה.';
+  else if(finished) hint='גררי לצדדים לסיבוב וגללי או צבטי כדי להתקרב.';
   else if(tab==='icing') hint='גררי על הגג לזילוף. לסיבוב גררי ברקע, בלחצן ימני או בשתי אצבעות.';
-  else if(tab==='cookies') hint='גררי עוגייה לגג או לחצי להנחה. גררי בתצוגה כדי לסובב.';
-  else if(selected) hint='גררי חלק למקום המסומן או לחצי להנחה. גררי בתצוגה כדי לסובב.';
+  else if(tab==='cookies') hint='גררי עוגייה לגג או לחצי להנחה. גררי לצדדים כדי לסובב.';
+  else if(selected) hint='גררי חלק למקום המסומן או לחצי להנחה. גררי לצדדים כדי לסובב.';
   else hint='כל החלקים במקום. אפשר להמשיך עם עוגיות וקצפת.';
   ui.hint.textContent=notice||hint;
 }
@@ -2151,12 +2163,11 @@ ui.parts.addEventListener('pointercancel',()=>{paletteDrag=null;ui['drag-label']
 const touches=new Map();
 const cameraOffset=new T.Vector3();
 const cameraAngle=new T.Spherical();
-function rotateCamera(dx,dy,zoom=1) {
+function rotateCamera(dx,zoom=1) {
   cameraOffset.copy(camera.position).sub(orbit.target);
   cameraAngle.setFromVector3(cameraOffset);
   const speed=2*Math.PI/(canvas.clientHeight||1);
   cameraAngle.theta-=dx*speed;
-  cameraAngle.phi=T.MathUtils.clamp(cameraAngle.phi-dy*speed,.05,orbit.maxPolarAngle);
   cameraAngle.radius=T.MathUtils.clamp(cameraAngle.radius*zoom,orbit.minDistance,orbit.maxDistance);
   camera.position.copy(orbit.target).add(cameraOffset.setFromSpherical(cameraAngle));
   orbit.update();
@@ -2208,7 +2219,7 @@ canvas.addEventListener('pointermove',event=>{
     touches.set(pointerId,{x,y});
     const after=touchFrame();
     if(before&&after) {
-      rotateCamera(after.x-before.x,after.y-before.y,before.distance/Math.max(1,after.distance));
+      rotateCamera(after.x-before.x,before.distance/Math.max(1,after.distance));
       return;
     }
     if(touches.size>1) return;
@@ -2227,7 +2238,7 @@ canvas.addEventListener('pointermove',event=>{
   sceneTap.rotating=true;
   const dx=x-sceneTap.lastX,dy=y-sceneTap.lastY;
   if(sceneTap.panning) panReference(dx,dy);
-  else rotateCamera(dx,dy);
+  else rotateCamera(dx);
   sceneTap.lastX=x;
   sceneTap.lastY=y;
 });
