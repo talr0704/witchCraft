@@ -65,11 +65,8 @@ button:focus-visible,a:focus-visible{outline:3px solid #862866;outline-offset:-3
 #parts [data-icon=cookie]:before{background-position:83.33% 0}
 #parts [data-icon=icing]:before{background-position:100% 0}
 #submit-order{--x:451;--y:583;--w:222;--h:66;align-self:center;width:76%;padding:9px 4px 11px;font-size:17px}
-#actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
-#actions button{padding:6px 3px;font-size:13px;min-height:29px}
-#actions button:nth-child(even){--x:566}
-#order-board,#finish-dialog{background:var(--paper);box-shadow:var(--edge)}
-#order-board::backdrop,#finish-dialog::backdrop{background:#281220aa}
+#order-board{background:var(--paper);box-shadow:var(--edge)}
+#order-board::backdrop{background:#281220aa}
 #studio:after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 50px #30102266}
 @media(max-height:720px){
  #tray{gap:3px;padding-top:60px;padding-bottom:28px}
@@ -105,8 +102,6 @@ button:focus-visible,a:focus-visible{outline:3px solid #862866;outline-offset:-3
  #tray #parts button{font-size:12px;min-height:33px;padding:5px 22% 5px 8px}
  #parts button:before{max-width:18px;max-height:18px}
  #submit-order{grid-area:3/1;width:100%;font-size:14px!important}
- #actions{grid-area:3/2}
- #tray #actions button{font-size:10px;min-height:25px;padding:3px}
  #models{max-height:56px}
 }
 #parts button[aria-pressed=true]{filter:sepia(.16) saturate(1.35) drop-shadow(0 1px 1px #853819)}
@@ -141,5 +136,13 @@ button:focus-visible,a:focus-visible{outline:3px solid #862866;outline-offset:-3
  #tray #parts{height:auto;flex-basis:100px;min-height:100px}
  #order-checks{height:116px;font-size:11px}
  #tabs button{font-size:11px}
- #tray #actions button{font-size:11px}
+}
+#tray #actions{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:nowrap}
+#actions #submit-order{width:min(76%,calc(100% - 46px));padding-inline:2px}
+#actions #undo{display:grid;place-items:center;width:40px;height:40px;padding:0;background:none!important;color:#73391d;border-radius:50%}
+#actions #undo:disabled{opacity:.35}
+#actions #undo:enabled:hover{background:#9a50261a!important}
+@media(max-width:790px),(max-aspect-ratio:1/1){
+ #tray #actions{grid-area:3/1/4/3}
+ #actions #submit-order{max-width:190px}
 }

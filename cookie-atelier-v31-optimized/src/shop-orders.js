@@ -40,7 +40,7 @@ function refreshBook(){
   next.disabled=index===shopCatalog.length-1;
   feedback.hidden=!complete;
   build.hidden=complete;
-  build.href='./candy-witch-orders-v3.html?workshop=6&from=shop&order='+order.id;
+  build.href='./candy-witch-orders-v3.html?workshop=7&from=shop&order='+order.id;
   build.textContent='קבלי הזמנה · '+order.reward+' מטבעות';
 }
 

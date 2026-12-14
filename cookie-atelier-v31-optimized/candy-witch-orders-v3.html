@@ -38,7 +38,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
-<link rel="stylesheet" href="./workshop.css?v=4">
+<link rel="stylesheet" href="./workshop.css?v=5">
 <script type="module" src="./src/workshop-art.js"></script>
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -68,12 +68,13 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
     <button data-tab="icing" aria-pressed="false">שקית זילוף</button>
   </div>
   <div id="parts"></div>
-  <button id="submit-order" hidden>הגשת הבית</button>
   <div id="actions">
-    <button id="undo" disabled>ביטול פעולה</button>
-    <button id="finish">היצירה שלי</button>
-    <button id="reference" aria-pressed="false">דגם שלם לדוגמה</button>
-    <button id="reset-view" hidden>מרכז התצוגה</button>
+    <button id="submit-order" hidden>הגשת הבית</button>
+    <button id="undo" aria-label="ביטול פעולה" title="ביטול פעולה" disabled>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 4 3 10l6 6M3 10h10a7 7 0 0 1 7 7v2"/>
+      </svg>
+    </button>
   </div>
 </section>
 <div id="drag-label" hidden aria-hidden="true"></div>
@@ -82,10 +83,6 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   <h2 id="order-board-title">לוח הזמנות מהמכשפות</h2>
   <p id="order-message"></p>
   <ul id="order-list"></ul>
-</dialog>
-<dialog id="finish-dialog">
-  <p>לאפס את ההרכבה והקישוטים במבנה הזה?</p>
-  <form method="dialog"><button value="cancel" autofocus>ביטול</button> <button value="restart">איפוס המבנה</button></form>
 </dialog>
 <script type="module">
 import {shopCatalog} from './src/shop-catalog.js';
@@ -1610,7 +1607,7 @@ ground.receiveShadow=true;
 scene.add(ground);
 
 const ui = Object.fromEntries(
-  ['tray','hint','parts','progress','tabs','undo','finish','finish-dialog','drag-label','models','reference','reset-view']
+  ['tray','hint','parts','progress','tabs','undo','drag-label','models']
     .map(id=>[id,document.getElementById(id)])
 );
 const canvas=renderer.domElement;
@@ -1821,12 +1818,6 @@ function refresh() {
   ui.undo.hidden=finished||reference;
   ui.tabs.hidden=finished||reference;
   ui.parts.hidden=finished||reference;
-  ui.finish.hidden=reference;
-  ui.finish.textContent=finished?'חזרה לעריכה':'היצירה שלי';
-  ui.reference.textContent=reference?'חזרה למשחק':'דגם שלם לדוגמה';
-  ui.reference.setAttribute('aria-pressed',String(reference));
-  ui['reset-view'].hidden=!reference;
-  restart.hidden=reference;
   for(const element of ui.tabs.querySelectorAll('button')){
     element.setAttribute('aria-pressed',String(element.dataset.tab===tab));
     element.disabled=element.dataset.tab!=='build'&&!visibleRoofs().length;
@@ -2088,13 +2079,6 @@ ui.tabs.onclick=event=>{
   const nextTab=event.target.dataset.tab;
   if(nextTab) setTab(nextTab);
 };
-ui.reference.onclick=()=>showReference(!reference);
-ui['reset-view'].onclick=reset;
-ui.finish.onclick=()=>{
-  finished=!finished;
-  notice='';
-  refresh();
-};
 ui.models.onclick=event=>selectModel(event.target.dataset.model);
 function selectModel(id) {
   const next=models.get(id);
@@ -2116,21 +2100,6 @@ function selectModel(id) {
   reset();
   if(reference) editorView={camera:camera.position.clone(),target:orbit.target.clone()};
 }
-const restart=document.createElement('button');
-restart.textContent='איפוס המבנה';
-document.querySelector('#actions').append(restart);
-restart.onclick=()=>{
-  const dialog=ui['finish-dialog'];
-  dialog.returnValue='cancel';
-  dialog.showModal();
-};
-ui['finish-dialog'].onclose=()=>{
-  if(ui['finish-dialog'].returnValue!=='restart') return;
-  while(history.length) rollback(history.pop());
-  finished=false;
-  reset();
-  setTab('build');
-};
 function choose(id) {
   selected=id;
   notice='';
@@ -2281,7 +2250,7 @@ function reset() {
   camera.position.copy(orbit.target).add(new T.Vector3(...angle).multiplyScalar(distance));
   orbit.update();
 }
-for(const [id,model] of models) model.example=createCompletedModel(model,id);
+
 ui.tray.hidden=false;
 ui.models.hidden=shopOrder;
 orderButton.hidden=shopOrder;
@@ -2293,7 +2262,7 @@ if(shopOrder){
   activeOrder=shopOrder;
   renderOrder();
 }else{
-  showReference(true);
+
   openOrderBoard();
 }
 const layoutObserver=new ResizeObserver(resize);
