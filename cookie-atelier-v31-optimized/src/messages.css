@@ -1,4 +1,4 @@
-/* The plaque grows with the text. The glass and wood fittings stay at a fixed scale. */
+/* Nine-slice wood keeps the corner stars round as messages wrap. */
 #shop-loading,#violet-controls #violet-interact,#shop-orders #shop-order-feedback {
   box-sizing:border-box;
   position:relative;
@@ -9,38 +9,20 @@
   text-align:center;
   text-wrap:balance;
   overflow-wrap:anywhere;
-  padding:10px 38px 10px 23px;
-  border:2px solid #421b27;
-  border-radius:16px 22px 22px 16px;
-  background:
-    radial-gradient(ellipse at 50% 0%,#a9456866,transparent 85%) padding-box,
-    linear-gradient(#562139,#652647 52%,#491832) padding-box;
-  box-shadow:inset 0 0 0 1px #ffd69c,inset 0 0 0 4px #954431,
-    inset 0 0 0 5px #e4a15b,inset 0 4px 9px 3px #300f28,
-    0 2px 0 #582638,0 5px 9px #260c2359;
+  border:20px solid transparent;
+  border-image:url(./wood.svg) 20 fill stretch;
+  padding:2px 5px 0;
+  border-bottom-width:17px;
+  background:none;
+  box-shadow:none;
 }
 #shop-loading::before,#violet-interact::before,#shop-order-feedback::before {
   content:"";
   position:absolute;
-  right:-10px;
-  top:50%;
-  transform:translateY(-50%);
-  width:42px;
-  height:48px;
-  background:url(./rosette.svg) center/contain no-repeat;
+  inset:-28px 0 auto;
+  height:24px;
+  background:url(./icing.svg) center/100% 100% no-repeat;
   pointer-events:none;
-}
-#shop-loading::after,#violet-interact::after,#shop-order-feedback::after {
-  content:"";
-  position:absolute;
-  left:9px;
-  top:50%;
-  width:8px;
-  height:8px;
-  transform:translateY(-50%) rotate(45deg);
-  border:1px solid #411425;
-  background:linear-gradient(135deg,#fff7bd,#ed9c52 55%,#a14229);
-  box-shadow:0 0 0 1px #f0bc74;
 }
 #shop-loading {
   position:fixed;

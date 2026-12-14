@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 24" preserveAspectRatio="none">
+ <linearGradient id="cream" x2="0" y2="1">
+  <stop stop-color="#fffcf3"/><stop offset=".55" stop-color="#ffebcd"/><stop offset="1" stop-color="#d59869"/>
+ </linearGradient>
+ <path d="M3 10Q8 2 28 5T68 4Q93-1 127 5T190 4Q210 0 227 5T253 5Q266 3 268 10Q268 14 258 14C248 14 254 20 245 19S242 12 232 13C220 14 230 23 216 23S216 10 201 12C189 13 190 19 178 18S167 11 151 12C135 13 134 20 111 19S86 11 72 12C57 12 62 22 49 21S43 12 28 13Q-2 17 3 10Z" fill="url(#cream)" stroke="#875139" stroke-width="2"/>
+ <path d="M10 10Q17 7 28 8T65 8M76 7Q94 4 115 8M177 9Q202 4 212 7M236 10L253 8" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+</svg>

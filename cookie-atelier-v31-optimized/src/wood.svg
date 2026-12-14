@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="64" viewBox="0 0 320 64">
+ <defs>
+  <linearGradient id="rim" x2="0" y2="1">
+   <stop stop-color="#bc8058"/><stop offset=".45" stop-color="#77402d"/><stop offset=".55" stop-color="#a46545"/><stop offset="1" stop-color="#673426"/>
+  </linearGradient>
+  <linearGradient id="panel" x2="0" y2="1">
+   <stop stop-color="#4e251c"/><stop offset=".25" stop-color="#75402d"/><stop offset=".7" stop-color="#804731"/><stop offset="1" stop-color="#653121"/>
+  </linearGradient>
+  <linearGradient id="gold" x2=".3" y2="1">
+   <stop stop-color="#fffbc0"/><stop offset=".5" stop-color="#ffd677"/><stop offset="1" stop-color="#cd772f"/>
+  </linearGradient>
+  <path id="star" d="M0-7 2-2 7 0 2 2 0 7-2 2-7 0-2-2Z" fill="url(#gold)" stroke="#582819" stroke-width="1.4" stroke-linejoin="round"/>
+ </defs>
+ <rect x="1.5" y="1.5" width="317" height="61" rx="13" fill="#56251c" stroke="#36160f" stroke-width="3"/>
+ <rect x="3" y="3" width="314" height="56" rx="11" fill="url(#rim)" stroke="#bd8059"/>
+ <path d="M21 9H299Q300 19 308 20V43Q300 44 299 53H21Q20 44 12 43V20Q20 19 21 9Z" fill="url(#panel)" stroke="#421d16" stroke-width="2.5"/>
+ <path d="M16 24Q70 20 106 23T214 21T304 23M17 40Q61 42 87 38T190 39T303 36M42 49Q110 43 131 48M220 28Q254 26 295 29" fill="none" stroke="#451c13" opacity=".32" stroke-width="1.5"/>
+ <path d="M23 54H297M17 42Q61 44 87 40T190 41T303 38" fill="none" stroke="#f9bb81" opacity=".23"/>
+ <use xlink:href="#star" x="12" y="12"/><use xlink:href="#star" x="308" y="12"/>
+ <use xlink:href="#star" x="12" y="51"/><use xlink:href="#star" x="308" y="51"/>
+</svg>
