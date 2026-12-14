@@ -721,11 +721,18 @@ function updateDrawers(dt){
   }
 }
 
+let animateBrew;
+window.addEventListener("shop-ready",()=>{
+  import("./potions.js").then(({decorate})=>{
+    animateBrew=decorate(scene,-2.12+counterForwardShift);
+  }).catch(error=>console.warn("Counter decorations unavailable",error));
+},{once:true});
 function renderFrame(){
   const dt=Math.min(.1,moveClock.getDelta());
   adaptResolution(dt);
   advanceMist(dt);
   elapsed+=dt;
+  animateBrew?.(elapsed,camera);
   flames.forEach((lamp,i)=>{
     lamp.intensity=6+.25*Math.sin(elapsed*4+i*3)+.14*Math.sin(elapsed*9.7+i);
   });
