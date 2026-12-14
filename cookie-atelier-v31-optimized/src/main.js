@@ -166,6 +166,10 @@ function updateFixtures(dt){
 }
 // The side masonry shares prototypes with the entrance. Select individual
 // side bricks, then turn the arch, trim and glazing inward as one wall.
+// Midpoints between the outer pairs of timber arch feet, before depth scaling.
+const boardCenter=(-2.95-.95)/2;
+const windowCenter=(1.05+2.95)/2;
+const originalWindowCenter=-1.55;
 const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
@@ -209,6 +213,11 @@ for(const mesh of shop.children){
     bases.push(base);
   }
   const placements=bases.concat(wallCopies(asset,bases));
+  // Shift the original window only after making the opposite wall copies.
+  const part=Number(asset.id.split('prototype')[1]);
+  if(asset.group===36&&part>=82&&part<=123){
+    for(const base of bases)base.elements[14]+=windowCenter-originalWindowCenter;
+  }
   const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material,asset.id,mesh.geometry,placements),placements.length);
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
@@ -224,7 +233,7 @@ for(const mesh of shop.children){
     }
     if(asset.group===107){
       base.elements[12]+=cabinetShift;
-      base.elements[14]+=2*(depth-span);
+      base.elements[14]+=boardCenter*depth-2;
     }
     inst.setMatrixAt(index,base);
     registerCounterDrawer(batch,index,base);
@@ -268,17 +277,19 @@ function closeBakery(){
   shell.add(underlay);
   // The panes and their scenery sit just inside the brick face. Close the
   // original opening behind them, including the strip exposed by the shift.
-  const patch=new T.InstancedMesh(brick.geometry,brick.material,44);
+  const patch=new T.InstancedMesh(brick.geometry,brick.material,58);
   for(let row=0;row<7;row++){
     const split=row%2?1.44:1.66;
     for(const [i,a,b] of [[0,.96,split],[1,split,2.14]]){
       transform.makeRotationY(Math.PI/2).scale(new T.Vector3((b-a-.015)/.654,1,1));
       transform.setPosition(-4,.9+.35*row,(a+b)/2);
       patch.setMatrixAt(2*row+i,transform);
+      transform.setPosition(4,.9+.35*row,-(a+b)/2);
+      patch.setMatrixAt(14+2*row+i,transform);
     }
   }
   // Staggered side courses stop at different distances from the corners.
-  let next=14;
+  let next=28;
   function endBrick(x,row,start,end){
     transform.makeRotationY(Math.PI/2).scale(new T.Vector3((end-start-.014)/.654,1,1));
     transform.setPosition(x,.2+.35*row,(start+end)/2);
@@ -337,14 +348,8 @@ function closeBakery(){
     shell.add(slope);
   }
   fill(-4.09,1.78,.05,.16,3.64,6.4);
-  {
-    const x=4.09,center=-1.55;
-    const start=center-.59,end=center+.59;
-    fill(x,1.78,(-3.15+start)/2,.16,3.64,start+3.15);
-    fill(x,1.78,(end+3.25)/2,.16,3.64,3.25-end);
-    fill(x,.38,center,.16,.84,1.18);
-    fill(x,3.23,center,.16,.74,1.18);
-  }
+  fill(4.09,1.78,.05,.16,3.64,6.4);
+
 }
 closeBakery();
 
