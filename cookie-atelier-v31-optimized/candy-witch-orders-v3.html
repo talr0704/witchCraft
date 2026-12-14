@@ -38,7 +38,10 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
+<link rel="stylesheet" href="./workshop.css">
+<div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+  <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
 <header><h1>בתי הממתקים של המכשפות</h1><p id="hint" role="status">טוען את הדגמים…</p>
 <nav id="models" aria-label="בחירת מבנה" hidden>
   <button data-model="cottage" aria-pressed="false">בית עוגיות</button>
@@ -50,11 +53,11 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   <button data-model="marshmallow" aria-pressed="true">בית מרשמלו</button>
 </nav></header>
 <section id="tray" aria-label="כלי הרכבה" hidden>
-  <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
+
   <section id="active-order" hidden aria-label="הזמנה פעילה">
     <strong id="order-title"></strong>
     <ul id="order-checks"></ul>
-    <button id="submit-order">הגשת הבית</button>
+
   </section>
   <div id="progress"></div>
   <div id="tabs" aria-label="סוג חלקים">
@@ -63,6 +66,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
     <button data-tab="icing" aria-pressed="false">שקית זילוף</button>
   </div>
   <div id="parts"></div>
+  <button id="submit-order" hidden>הגשת הבית</button>
   <div id="actions">
     <button id="undo" disabled>ביטול פעולה</button>
     <button id="finish">היצירה שלי</button>
@@ -100,13 +104,13 @@ const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
 const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
 
 const scene = new T.Scene();
-scene.background = new T.Color(!shopOrder||shopOrder.model==='marshmallow'?'#25304b':'#f6e8d5');
-const renderer = new T.WebGLRenderer({ antialias:true });
+const renderer = new T.WebGLRenderer({ alpha:true,antialias:true });
 renderer.setPixelRatio(Math.min(devicePixelRatio,shopOrder?1.25:1.6));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFSoftShadowMap;
 renderer.toneMapping = T.ACESFilmicToneMapping;
-document.body.append(renderer.domElement);
+const studio=document.getElementById('studio');
+studio.append(renderer.domElement);
 const camera = new T.PerspectiveCamera(35,1,.1,80);
 const orbit = new OrbitControls(camera,renderer.domElement);
 orbit.target.set(0,1.95,0);
@@ -1586,7 +1590,7 @@ scene.add(light);
 const fill=new T.DirectionalLight('#fff7eb',.65);
 fill.position.set(5,4,-5);
 scene.add(fill);
-const ground=new T.Mesh(new T.PlaneGeometry(200,200),material('#46405a',.95));
+const ground=new T.Mesh(new T.PlaneGeometry(200,200),new T.ShadowMaterial({opacity:.32}));
 ground.rotation.x=-Math.PI/2;
 ground.receiveShadow=true;
 scene.add(ground);
@@ -1653,15 +1657,22 @@ function totalCoins() {
 }
 function renderOrder() {
   orderBalance.textContent=totalCoins()+' מטבעות';
-  orderPanel.hidden=!activeOrder;
+  orderPanel.hidden=submitOrder.hidden=!activeOrder;
   if(!activeOrder) return;
-  orderTitle.textContent=activeOrder.witch+' · '+activeOrder.house;
+  orderTitle.textContent=activeOrder.house;
+  const client=document.createElement('small');
+  client.textContent=activeOrder.witch;
+  orderTitle.append(client);
   const matching=models.get(activeOrder.model)===currentModel;
   orderChecks.replaceChildren();
   for(const {label,current,total} of requirements(activeOrder,models.get(activeOrder.model))) {
     const item=document.createElement('li');
     item.className=current>=total?'done':'';
-    item.textContent=(current>=total?'✓ ':'')+label+' '+Math.min(current,total)+'/'+total;
+    item.textContent=(current>=total?'✓ ':'')+label;
+    const count=document.createElement('b');
+    count.dir='ltr';
+    count.textContent=Math.min(current,total)+'/'+total;
+    item.append(count);
     orderChecks.append(item);
   }
   submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
@@ -1772,12 +1783,17 @@ function button(label,id,disabled=false) {
   element.textContent=label;
   element.disabled=disabled;
   element.dataset.part=id;
+  element.dataset.icon=tab==='cookies'?'cookie':tab==='icing'?'icing':
+    label.includes('קדמי')?'front':label.includes('אחורי')?'back':
+    label.includes('קיר')?'side':label.includes('גג')?'roof':'brick';
   element.setAttribute('aria-pressed',String(id===selected));
   return element;
 }
 function refresh() {
   setGhost();
   renderOrder();
+  ui.progress.style.setProperty('--built',100*placed.size/parts.size+'%');
+  ui.progress.dataset.preview=String(reference);
   const baked=decorations.filter(item=>item.kind==='cookie').length;
   ui.progress.textContent=reference?'דגם לדוגמה · מורכב ומקושט':placed.size+' מתוך '+parts.size+' חלקים · '+baked+' עוגיות על הגג';
   ui.undo.disabled=!history.length||finished;
@@ -2069,8 +2085,6 @@ function selectModel(id) {
   ({house,parts,roofs,placed,decorations,history}=currentModel);
   house.visible=!reference;
   if(reference) scene.add(currentModel.example);
-  scene.background.set(id==='marshmallow'?'#25304b':id==='moon'?'#171826':id==='winter'?'#ddd8e8':id==='cupcake'?'#f7e7df':'#f6e8d5');
-  ground.material.color.set(id==='marshmallow'?'#46405a':id==='moon'?'#252436':'#f6e8d5');
   finished=false;
   sceneTap=null;
   for(const button of ui.models.querySelectorAll('button')) {
@@ -2234,9 +2248,8 @@ canvas.addEventListener('pointercancel',finishPointer);
 canvas.addEventListener('lostpointercapture',finishPointer);
 
 function resize() {
-  const trayRect=ui.tray.getBoundingClientRect();
-  const width=innerWidth;
-  const height=Math.max(120,Math.round(trayRect.top||innerHeight));
+  const width=studio.clientWidth;
+  const height=studio.clientHeight;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
   renderer.setSize(width,height);
@@ -2264,7 +2277,7 @@ if(shopOrder){
   openOrderBoard();
 }
 const layoutObserver=new ResizeObserver(resize);
-layoutObserver.observe(ui.tray);
+layoutObserver.observe(studio);
 addEventListener('resize',resize);
 renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera);});
 } catch(error) {
