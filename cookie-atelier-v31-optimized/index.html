@@ -65,7 +65,7 @@ const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=potions-1'),
+    import('./src/main.js?v=potions-2'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
   requestAnimationFrame(() => {

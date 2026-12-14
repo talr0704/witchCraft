@@ -658,7 +658,7 @@ async function loadBaker(){
     const bounds=new T.Box3().setFromObject(baker,true);
     const height=bounds.max.y-bounds.min.y;
     if(!Number.isFinite(height)||height<=0)throw new Error('Invalid baker bounds');
-    const scale=2.10/height;
+    const scale=2.205/height;
     const center=bounds.getCenter(new T.Vector3());
     const actor=new T.Group();
     actor.name='Violet player';
@@ -723,7 +723,7 @@ function updateDrawers(dt){
 
 let animateBrew;
 window.addEventListener("shop-ready",()=>{
-  import("./potions.js").then(({decorate})=>{
+  import("./potions.js?v=2").then(({decorate})=>{
     animateBrew=decorate(scene,-2.12+counterForwardShift);
   }).catch(error=>console.warn("Counter decorations unavailable",error));
 },{once:true});
