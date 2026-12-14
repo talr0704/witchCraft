@@ -7,9 +7,16 @@ export function decorate(scene,z){
   root.position.set(0,1.365,z);
   const solid=[],lit=[],gold=0xffbf54,paper=0xffdfac,wood=0x9c4929;
   const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,10,7);
+  // Scale each accessory around its contact point on the counter.
+  const size=.8;
+  const pivot=new T.Vector3();
+  const accessory=new T.Matrix4();
+  function anchor(x,z){
+    accessory.makeScale(size,size,size).setPosition(pivot.set(x,0,z).multiplyScalar(1-size));
+  }
   function put(shape,color,x,y,z,w=1,h=1,d=1,turn=0,tilt=0,glow=false){
     const g=shape.index?shape.toNonIndexed():shape.clone();
-    g.scale(w,h,d).rotateZ(tilt).rotateY(turn).translate(x,y,z);
+    g.scale(w,h,d).rotateZ(tilt).rotateY(turn).translate(x,y,z).applyMatrix4(accessory);
     const tint=new T.Color(color),rgb=new Float32Array(g.attributes.position.count*3);
     for(let i=0;i<rgb.length;i+=3)tint.toArray(rgb,i);
     g.setAttribute('color',new T.BufferAttribute(rgb,3));
@@ -28,6 +35,7 @@ export function decorate(scene,z){
     put(new T.OctahedronGeometry(r),color,x,y,z,1,1.3,.55);
   }
   // Leather bound volumes with page blocks, gilt spine bands and corner caps.
+  anchor(-1.16,-.06);
   const covers=[0x342551,0x136460];
   covers.forEach((color,i)=>{
     const a=[-.14,.18][i],y=.059+i*.118;
@@ -44,17 +52,20 @@ export function decorate(scene,z){
     detail(gold,0,0,.206,.135,.013,.012);
   });
   for(const [x,h,d] of [[-1.62,.37,-.09],[-1.55,.23,.13]]){
+    anchor(x,d);
     band(gold,x,.019,d,.106,.018);
     vessel(0xffdfa0,x,0,d,[[.078,.015],[.078,h],[.059,h+.009],[0,h-.008]],12);
     for(let i=0;i<3;i++)oval(paper,x+.073*Math.sin(i-1),h-.022,d+.073*Math.cos(i-1),.014,.03+i*.013,.015);
     oval(0xffbd39,x,h+.068,d,.027,.072,.027,0,-.12,true);
   }
+  anchor(-1.03,.26);
   put(new T.CylinderGeometry(.053,.053,.5,12),paper,-1.03,.055,.26,1,1,1,0,1.48);
   box(0xb52651,-1.03,.055,.26,.042,.112,.112);
   // Hammered copper kettle with a raised rim, handles and three feet.
+  accessory.identity();
   const kettle=new T.Group();
   kettle.position.x=1.21;
-  kettle.scale.setScalar(.5);
+  kettle.scale.setScalar(.6);
   kettle.updateMatrix();
   root.add(kettle);
   const firstSolid=solid.length, firstLit=lit.length;
@@ -81,13 +92,13 @@ export function decorate(scene,z){
   canvas.width=1024;canvas.height=256;
   const ctx=canvas.getContext('2d');
   ctx.translate(512,128);ctx.scale(280,280);
-  for(const [x,d,w,h] of [[kettle.position.x,0,.275,.225],[-1.16,-.06,.59,.37],[-1.57,0,.26,.36],[-1,.26,.4,.122],[-.42,-.11,.14,.13]]){
-    ctx.save();ctx.translate(x,d);ctx.scale(w,h);
+  for(const [x,d,w,h,factor=size] of [[kettle.position.x,0,.55,.45,kettle.scale.x],[-1.16,-.06,.59,.37],[-1.57,0,.26,.36],[-1,.26,.4,.122],[-.42,-.11,.14,.13]]){
+    ctx.save();ctx.translate(x,d);ctx.scale(w*factor,h*factor);
     const grad=ctx.createRadialGradient(0,0,.3,0,0,1);
     grad.addColorStop(0,'#290919ac');grad.addColorStop(1,'#29091900');
     ctx.fillStyle=grad;ctx.fillRect(-1,-1,2,2);ctx.restore();
   }
-  ctx.translate(0,-.11);ctx.rotate(Math.PI-.14);
+  ctx.translate(0,-.11);ctx.rotate(Math.PI-.14);ctx.scale(size,size);
   ctx.fillStyle='#ffe1a6';ctx.fillRect(-.26,-.157,.52,.314);
   ctx.fillStyle='#6b3225';
   ctx.scale(.001,.001);ctx.font='italic bold 51px serif';ctx.fillText('Luna ✧',-184,-81);
@@ -101,6 +112,7 @@ export function decorate(scene,z){
   decal.material.map.colorSpace=T.SRGBColorSpace;
   decal.rotation.x=-Math.PI/2;decal.position.y=.004;root.add(decal);
   // Quill in an ink pot.
+  anchor(-.42,-.11);
   vessel(0x342043,-.42,0,-.11,[[.075,0],[.075,.074],[.05,.1],[.05,.135],[0,.135]],10);
   band(gold,-.42,.13,-.11,.057,.011);
   oval(0xc55ace,-.28,.355,-.11,.063,.22,.015,Math.PI,.56);

@@ -723,7 +723,7 @@ function updateDrawers(dt){
 
 let animateBrew;
 window.addEventListener("shop-ready",()=>{
-  import("./potions.js?v=2").then(({decorate})=>{
+  import("./potions.js?v=3").then(({decorate})=>{
     animateBrew=decorate(scene,-2.12+counterForwardShift);
   }).catch(error=>console.warn("Counter decorations unavailable",error));
 },{once:true});
