@@ -65,7 +65,11 @@ canvas{display:block;touch-action:none}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
 const screen = document.querySelector('#atelier-startup');
 try {
-  await import('./src/main.js?v=delivery-1');
+  const minWalkMs = 2500;
+  await Promise.all([
+    import('./src/main.js?v=delivery-1'),
+    new Promise(resolve => setTimeout(resolve, minWalkMs)),
+  ]);
   requestAnimationFrame(() => {
     screen.remove();
     dispatchEvent(new Event('shop-ready'));
