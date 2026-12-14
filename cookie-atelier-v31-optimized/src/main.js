@@ -1,8 +1,8 @@
 import {ceiling,rafters} from './ceiling.js?v=plaster-1';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
-import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=delivery-2';
-import {createBakerPlayer} from './baker-player.js?v=6';
+import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=mobile1';
+import {createBakerPlayer} from './baker-player.js?v=mobile1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -16,7 +16,8 @@ const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
 const spawn=new T.Vector3(.06,.06,-2.02);
 controls.target.copy(spawn).y+=1.54;
-orbit.position.copy(controls.target).add(new T.Vector3(-1.52,0,2.94).setLength(3.9));
+const initialView=innerWidth<innerHeight?new T.Vector3(.18,.94,3.5):new T.Vector3(-1.52,0,2.94);
+orbit.position.copy(controls.target).add(initialView.setLength(3.9));
 controls.enableDamping=true;
 controls.enablePan=false;
 controls.enableZoom=true;
@@ -46,7 +47,7 @@ function updateCamera(dt=0){
 updateCamera();
 const quality=new URLSearchParams(location.search).get('quality');
 const light=quality==='light'||(quality!=='detail'&&(
-  navigator.connection?.saveData||navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4));
+  matchMedia("(pointer:coarse)").matches||navigator.connection?.saveData||navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4));
 let sharp=false,fastFrames=0,slowFrames=0;
 function adaptResolution(dt){
   if(light||document.hidden)return;
@@ -63,6 +64,7 @@ function adaptResolution(dt){
 }
 function resizeView(){
   camera.aspect=innerWidth/innerHeight;
+  camera.fov=46+Math.min(20,Math.max(0,1-camera.aspect)*38);
   camera.updateProjectionMatrix();
   renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(sharp?1.2:1,Math.sqrt(2100000/(innerWidth*innerHeight))));
   renderer.domElement.style.width=innerWidth+'px';
@@ -574,6 +576,7 @@ const interactions=[
   }))
 ];
 const targetsById=new Map(interactions.map(target=>[target.id,target]));
+document.querySelector('#mobile-book').onclick=()=>openBook();
 const bakerPlayer=createBakerPlayer({camera,controls,interactions,interactionMarker,canvas:renderer.domElement,pickInteraction,consumeDeliveryCelebration});
 function toggleShelfDrawer(drawer){
   drawer.userData.open=!drawer.userData.open;
@@ -730,6 +733,8 @@ window.addEventListener("shop-ready",()=>{
     animateBrew=decorate(scene,-2.12+counterForwardShift,candleLight);
   }).catch(error=>console.warn("Counter decorations unavailable",error));
 },{once:true});
+const orderDialog=document.querySelector('#shop-orders');
+let lastShadow=-1;
 function renderFrame(){
   const dt=Math.min(.1,moveClock.getDelta());
   adaptResolution(dt);
@@ -744,6 +749,15 @@ function renderFrame(){
   updateDoor(dt);
   updateCamera(dt);
   updateDrawers(dt);
+  if(light){
+    if(orderDialog.open)return;
+    // Limit shadow updates on phones without slowing camera movement.
+    renderer.shadowMap.autoUpdate=false;
+    if(elapsed-lastShadow>=.048){
+      renderer.shadowMap.needsUpdate=true;
+      lastShadow=elapsed;
+    }
+  }
   renderer.render(scene,camera);
 }
 renderFrame();

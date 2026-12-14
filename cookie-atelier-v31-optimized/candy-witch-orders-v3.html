@@ -36,7 +36,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
-<link rel="stylesheet" href="./workshop.css?v=7">
+<link rel="stylesheet" href="./workshop.css?v=mobile2">
 <script type="module" src="./src/workshop-art.js?v=2"></script>
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -1852,6 +1852,11 @@ function refresh() {
   else if(tab==='cookies') hint='גררי עוגייה לגג או לחצי להנחה. גררי לצדדים כדי לסובב.';
   else if(selected) hint='גררי חלק למקום המסומן או לחצי להנחה. גררי לצדדים כדי לסובב.';
   else hint='כל החלקים במקום. אפשר להמשיך עם עוגיות וקצפת.';
+  if(matchMedia('(pointer:coarse)').matches&&!reference&&!finished){
+    if(tab==='build'&&selected)hint='בחרי חלק וגעי בסימון להנחה. החליקי לסיבוב.';
+    if(tab==='cookies')hint='בחרי עוגייה וגעי בגג להנחה.';
+    if(tab==='icing')hint='גררי על הגג לזילוף. גררי ברקע לסיבוב.';
+  }
   ui.hint.textContent=notice||hint;
 }
 function cast(x,y,objects) {
@@ -2128,12 +2133,25 @@ ui.parts.addEventListener('click',event=>{
 ui.parts.addEventListener('pointerdown',event=>{
   const id=event.target.dataset.part;
   if(!id||!event.isPrimary||event.button!==0) return;
-  paletteDrag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY};
+  const touch=event.pointerType==='touch';
+  paletteDrag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,
+    touch,id,scroll:ui.parts.scrollTop,dragging:!touch};
   event.target.setPointerCapture(event.pointerId);
-  choose(id);
+  if(!touch)choose(id);
 });
 ui.parts.addEventListener('pointermove',event=>{
-  if(paletteDrag?.pointer!==event.pointerId||tab==='icing') return;
+  if(paletteDrag?.pointer!==event.pointerId)return;
+  if(!paletteDrag.dragging){
+    const bounds=ui.parts.getBoundingClientRect();
+    const dy=event.clientY-paletteDrag.startY;
+    if(tab==='icing'||(event.clientY>=bounds.top&&event.clientX>=bounds.left&&event.clientX<=bounds.right)){
+      ui.parts.scrollTop=paletteDrag.scroll-dy;
+      return;
+    }
+    paletteDrag.dragging=true;
+    choose(paletteDrag.id);
+  }
+  if(tab==='icing')return;
   if(Math.hypot(event.clientX-paletteDrag.startX,event.clientY-paletteDrag.startY)<8) return;
   const label=ui['drag-label'];
   label.hidden=false;
@@ -2143,6 +2161,12 @@ ui.parts.addEventListener('pointermove',event=>{
 ui.parts.addEventListener('pointerup',event=>{
   if(paletteDrag?.pointer!==event.pointerId) return;
   const distance=Math.hypot(event.clientX-paletteDrag.startX,event.clientY-paletteDrag.startY);
+  if(!paletteDrag.dragging){
+    const id=paletteDrag.id;
+    paletteDrag=null;
+    if(distance<8){choose(id);refresh();}
+    return;
+  }
   paletteDrag=null;
   ui['drag-label'].hidden=true;
   if(distance>8&&tab!=='icing') placeAt(event.clientX,event.clientY);
@@ -2251,6 +2275,10 @@ canvas.addEventListener('lostpointercapture',finishPointer);
 function resize() {
   const width=studio.clientWidth;
   const height=studio.clientHeight;
+  if(!width||!height)return;
+  const fit=aspect=>Math.max(1,.83/aspect);
+  const ratio=fit(width/height)/fit(camera.aspect);
+  if(ratio!==1)camera.position.sub(orbit.target).multiplyScalar(ratio).add(orbit.target);
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
   renderer.setSize(width,height);

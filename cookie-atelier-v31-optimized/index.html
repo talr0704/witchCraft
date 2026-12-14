@@ -8,24 +8,16 @@ canvas{display:block;touch-action:none}
 #violet-actions{display:flex;gap:6px;align-items:center}
 #violet-controls button,#violet-controls select{pointer-events:auto;font:700 14px Heebo,system-ui,sans-serif;color:#fae5c1;background:#64394cea;border:1px solid #d6a577;border-radius:16px;padding:6px 11px;touch-action:none}
 #violet-controls button:focus-visible,#violet-controls select:focus-visible{outline:2px solid #ffe2a7;outline-offset:3px}
-#violet-pad{display:none;direction:ltr;grid-template-columns:repeat(3,42px);gap:3px}
-#violet-pad button{height:42px;padding:0}
-#violet-pad button:first-child{grid-column:2}
-#violet-pad button:nth-child(2){grid-column:1}
-@media(pointer:coarse){#violet-pad{display:grid}#violet-shortcut{display:none}}
 #violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
 </style><link rel="stylesheet" href="./src/messages.css?v=2">
+<link rel="stylesheet" href="./src/mobile.css">
 <div id="atelier-startup" dir="rtl" role="status">
   <iframe title="החנות נפתחת…" sandbox="allow-scripts" src="./loading.html?v=3"></iframe>
   <div hidden>טעינת המשחק נכשלה. <button onclick="location.reload()">נסי שוב</button></div>
 </div>
 <section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
-<div id="violet-pad">
-<button type="button" data-direction="ArrowUp" aria-label="קדימה">↑</button>
-<button type="button" data-direction="ArrowLeft" aria-label="שמאלה">←</button>
-<button type="button" data-direction="ArrowDown" aria-label="אחורה">↓</button>
-<button type="button" data-direction="ArrowRight" aria-label="ימינה">→</button>
-</div>
+<button id="walk-stick" aria-label="גררי כדי ללכת"><span></span></button>
+<button id="mobile-book" aria-haspopup="dialog">ספר ההזמנות</button>
 <div id="violet-actions"><select id="violet-drawer" aria-label="בחירת מגירה" hidden>
 <option value="0">מגירה תחתונה</option><option value="1">מגירה אמצעית</option><option value="2">מגירה עליונה</option>
 </select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><kbd id="violet-shortcut" aria-hidden="true">רווח</kbd></button></div>
@@ -65,7 +57,7 @@ const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=potions-4'),
+    import('./src/main.js?v=mobile-1'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
   requestAnimationFrame(() => {
