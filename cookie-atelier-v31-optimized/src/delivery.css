@@ -1,0 +1,17 @@
+#delivery-message:not([hidden]){
+  position:fixed;z-index:12;top:max(24px,env(safe-area-inset-top));left:50%;translate:-50% 0;
+  width:min(440px,92vw);box-sizing:border-box;display:flex;gap:15px;align-items:center;
+  background:linear-gradient(110deg,#ffe4b8,#fff6e0);color:#522a20;
+  border:3px double #a36535;border-radius:18px;padding:15px 15px 15px 34px;
+  box-shadow:0 0 0 4px #643420,0 0 0 6px #cf934d,0 8px 25px #340e2680;
+  font:16px/1.4 Heebo,system-ui,sans-serif
+}
+#delivery-message img{object-fit:cover;object-position:50% 28%;border:3px solid #fff9e5;border-radius:8px;transform:rotate(4deg);box-shadow:0 1px 5px #56221366}
+#delivery-message strong{font-size:18px;color:#762e45}
+#delivery-message p{margin:4px 0 8px}
+#delivery-message b{color:#824315;background:#ffdc8a;border-radius:14px;padding:1px 10px;font-size:14px}
+#delivery-message button{position:absolute;left:1px;top:1px;cursor:pointer;border:none;background:none;color:#803c39;font-size:23px;width:35px;height:35px}
+@media(prefers-reduced-motion:no-preference){
+ #delivery-message:not([hidden]){animation:arrival .42s ease-out}
+ @keyframes arrival{from{opacity:0;transform:translateY(-25px)}}
+}

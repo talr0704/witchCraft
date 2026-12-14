@@ -36,7 +36,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
-<link rel="stylesheet" href="./workshop.css?v=6">
+<link rel="stylesheet" href="./workshop.css?v=7">
 <script type="module" src="./src/workshop-art.js?v=2"></script>
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -74,6 +74,16 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   </div>
 </section>
 <div id="drag-label" hidden aria-hidden="true"></div>
+<dialog id="partial-order" aria-labelledby="partial-title">
+  <h2 id="partial-title">להגיש את הבית כמו שהוא?</h2>
+  <p id="partial-pay"></p>
+  <ul id="partial-missing"></ul>
+  <p>המסירה סופית. אחרי ההגשה אי אפשר יהיה להשלים את ההזמנה.</p>
+  <form method="dialog">
+    <button value="cancel" autofocus>להמשיך לבנות</button>
+    <button value="send">להגיש בכל זאת</button>
+  </form>
+</dialog>
 <dialog id="order-board" aria-labelledby="order-board-title">
   <form method="dialog"><button autofocus>חזרה למשחק</button></form>
   <h2 id="order-board-title">לוח הזמנות מהמכשפות</h2>
@@ -82,7 +92,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 </dialog>
 <script type="module">
 import {shopCatalog} from './src/shop-catalog.js';
-import {firstOrder,readDelivered,recordDelivery} from './src/order-progress.js';
+import {coinText,firstOrder,readDelivered,recordDelivery,quote,balanceFor,review} from './src/order-progress.js?v=2';
 
 const params=new URLSearchParams(location.search);
 const requestedOrder=params.get('order');
@@ -1659,10 +1669,10 @@ function requirements(order,model) {
   ];
 }
 function totalCoins() {
-  return orders.filter(order=>delivered.has(orderId(order))).reduce((sum,order)=>sum+order.reward,0);
+  return balanceFor(shopOrder?[...shopCatalog,firstOrder]:orders);
 }
 function renderOrder() {
-  orderBalance.textContent=totalCoins()+' מטבעות';
+  orderBalance.textContent=coinText(totalCoins());
   orderPanel.hidden=submitOrder.hidden=!activeOrder;
   if(!activeOrder) return;
   orderPanel.setAttribute("aria-label",activeOrder.house+" · "+activeOrder.witch);
@@ -1712,33 +1722,54 @@ function acceptOrder(order) {
   goToOrder();
 }
 orderButton.onclick=()=>openOrderBoard();
+const partialDialog=document.getElementById('partial-order');
 submitOrder.onclick=()=>{
-  if(!activeOrder) return;
-  if(models.get(activeOrder.model)!==currentModel) return goToOrder();
-  const remaining=requirements(activeOrder,currentModel).filter(item=>item.current<item.total);
-  if(remaining.length) {
-    notice='עוד חסר: '+remaining.map(item=>item.label+' ('+(item.total-item.current)+')').join(' · ');
+  if(!activeOrder)return;
+  if(models.get(activeOrder.model)!==currentModel)return goToOrder();
+  const order=activeOrder;
+  const offer=quote(order,requirements(order,currentModel));
+  if(!offer){
+    notice='הניחי קודם את בסיס הבית כדי להגיש את ההזמנה.';
     refresh();
     return;
   }
-  const order=activeOrder;
+  if(!offer.partial)return deliver(order,offer);
+  document.getElementById('partial-pay').textContent=order.witch+' תשלם לך '+coinText(offer.coins)+' מתוך '+order.reward+'. להשלמת ההזמנה חסרים הפרטים הבאים';
+  document.getElementById('partial-missing').replaceChildren(...offer.missing.map(item=>{
+    const li=document.createElement('li');
+    li.textContent=item.label+' × '+(item.total-item.current);
+    return li;
+  }));
+  partialDialog.returnValue='cancel';
+  partialDialog.onclose=()=>{
+    if(partialDialog.returnValue==='send'&&activeOrder===order)deliver(order,offer);
+  };
+  partialDialog.showModal();
+};
+function deliver(order,offer){
   try {
-    delivered=recordDelivery(orderId(order));
+    if(!recordDelivery(orderId(order),offer)){
+      notice='ההזמנה הזאת כבר נמסרה.';
+      refresh();
+      return;
+    }
+    delivered=readDelivered();
   } catch {
     notice='לא הצלחנו לשמור את המסירה. אפשר לנסות שוב.';
     refresh();
     return;
   }
   if(shopOrder){
+    submitOrder.disabled=true;
     location.replace('./?delivery='+orderId(order));
     return;
   }
   activeOrder=null;
-  if(reference) showReference(false);
+  if(reference)showReference(false);
   finished=true;
-  notice=order.witch+' קיבלה את הבית. הרווחת '+order.reward+' מטבעות!';
+  notice=order.witch+' · '+review(order,offer)+' קיבלת '+offer.coins+' מטבעות.';
   refresh();
-};
+}
 
 function available(part) {
   return part.prerequisites.every(id=>placed.has(id));

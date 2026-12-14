@@ -1,3 +1,4 @@
+export const coinText=n=>n===1?'מטבע אחד':n+' מטבעות';
 export const saveKey='witch-candy-orders-v1';
 
 export const firstOrder={
@@ -10,19 +11,67 @@ export const firstOrder={
   reward:30
 };
 
-export function readDelivered(){
+// Legacy saves contain order IDs. Keep those at full value and store the
+// receipt with each new ID so a partial payment survives a reload.
+export function receipts(){
+  const entries=new Map();
   try{
     const saved=JSON.parse(localStorage.getItem(saveKey));
-    if(Array.isArray(saved))return new Set(saved.filter(id=>typeof id==='string'));
-  }catch{
-    // A blocked or invalid save leaves the order available.
-  }
-  return new Set();
+    if(Array.isArray(saved))for(const value of saved){
+      if(typeof value==='string')entries.set(value,{id:value});
+      else if(typeof value?.id==='string'&&Number.isSafeInteger(value.coins)&&value.coins>=0)
+        entries.set(value.id,value);
+    }
+  }catch{}
+  return entries;
 }
 
-export function recordDelivery(id){
-  const delivered=readDelivered();
-  delivered.add(id);
-  localStorage.setItem(saveKey,JSON.stringify([...delivered]));
-  return delivered;
+export function readDelivered(){
+  return new Set(receipts().keys());
+}
+
+export function balanceFor(orders){
+  const saved=receipts();
+  return orders.reduce((sum,order)=>{
+    const receipt=saved.get(order.id??order.model);
+    return receipt?sum+(receipt.coins??order.reward):sum;
+  },0);
+}
+
+export function quote(order,requirements){
+  const [structure,...decor]=requirements;
+  if(!structure.current)return null;
+  const missing=requirements.filter(r=>r.current<r.total);
+  const fraction=r=>Math.min(r.current,r.total)/r.total;
+  const detail=decor.length?decor.reduce((n,r)=>n+fraction(r),0)/decor.length:1;
+  const score=.7*fraction(structure)+.3*detail;
+  const coins=missing.length?Math.max(1,Math.min(order.reward-1,Math.floor(order.reward*score+1e-8))):order.reward;
+  return {coins,missing,partial:missing.length>0,unfinished:structure.current<structure.total};
+}
+
+export function recordDelivery(id,{coins,partial,unfinished}){
+  const saved=receipts();
+  if(saved.has(id))return false;
+  saved.set(id,{id,coins,partial,unfinished});
+  localStorage.setItem(saveKey,JSON.stringify([...saved.values()].map(r=>r.coins==null?r.id:r)));
+  return true;
+}
+
+const thanks={
+  grandma:'תודה, יקירתי! כבר שמתי את הקומקום על האש. הבקתה הזאת ממש מזכירה לי את הבית.',
+  carnival:'איזה אוהל נפלא! הקרנבל יכול להתחיל. תודה על כל פרט מתוק!',
+  botanical:'תודה! הסחלבים שלי כבר פורחים בחממה החדשה.',
+  doll:'איזו עבודה עדינה! הבובות שלי כבר בוחרות חדרים. תודה לך!',
+  swamp:'תודה! ריח הקרמל מגיע עד לקצה הביצה. בדיוק כמו שקיוויתי.',
+  frost:'תודה לך! הארמון הזה הצליח להמיס אפילו את לבי.',
+  glamour:'איזה בוטיק יפהפה! כבר יש תור מחוץ לדלת. תודה!',
+  fire:'תודה! אפילו הדרקון שלי מתלהב מהמבצר החדש.',
+  spider:'איזה דיוק! הקורים שלי ייראו נפלא בטירה הזאת. תודה!',
+  toy:'תודה! הצעצועים שלי כבר רוקדים בחלון הראווה.'
+};
+export function review(order,receipt){
+  if(!receipt.partial)return thanks[order.portrait]??'תודה רבה! הבית בדיוק כמו שחלמתי.';
+  return receipt.unfinished
+    ?'אוי, הבית הגיע לפני שסיימת לבנות אותו. חבל, כל כך חיכיתי לראות אותו שלם.'
+    :'הבית יפה, אבל חיפשתי את כל הקישוטים שביקשתי. התאכזבתי שחלק מהם חסרים.';
 }

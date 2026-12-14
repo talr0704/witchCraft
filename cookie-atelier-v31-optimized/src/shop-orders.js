@@ -1,4 +1,4 @@
-import {firstOrder,readDelivered,saveKey} from './order-progress.js';
+import {coinText,firstOrder,receipts,balanceFor,review,saveKey} from './order-progress.js?v=2';
 import {shopCatalog,shopRequirements} from './shop-catalog.js';
 
 const book=document.querySelector('#shop-orders');
@@ -15,10 +15,9 @@ let index=Math.max(0,shopCatalog.findIndex(order=>order.id===returned));
 let celebrationPending=false;
 
 function refreshBook(){
-  const delivered=readDelivered();
-  const coins=shopCatalog.reduce((total,order)=>total+(delivered.has(order.id)?order.reward:0),
-    delivered.has(firstOrder.model)?firstOrder.reward:0);
-  balance.textContent=coins+' מטבעות';
+  const delivered=receipts();
+  const coins=balanceFor([...shopCatalog,firstOrder]);
+  balance.textContent=coinText(coins);
   if(!book.open)return;
 
   const order=shopCatalog[index];
@@ -39,8 +38,12 @@ function refreshBook(){
   previous.disabled=index===0;
   next.disabled=index===shopCatalog.length-1;
   feedback.hidden=!complete;
+  if(complete){
+    const receipt=delivered.get(order.id);
+    feedback.textContent=(receipt.partial?'נמסר חלקית':'נמסר בהצלחה')+' · '+coinText(receipt.coins??order.reward);
+  }
   build.hidden=complete;
-  build.href='./candy-witch-orders-v3.html?workshop=8&from=shop&order='+order.id;
+  build.href='./candy-witch-orders-v3.html?workshop=9&from=shop&order='+order.id;
   build.textContent='קבלי הזמנה · '+order.reward+' מטבעות';
 }
 
@@ -66,12 +69,26 @@ addEventListener('storage',event=>{
 });
 
 refreshBook();
+const message=document.querySelector('#delivery-message');
+message.querySelector('button').onclick=()=>message.hidden=true;
+book.addEventListener('close',()=>message.hidden=true);
 if(returned){
-  returnUrl.searchParams.delete('delivery');
-  history.replaceState(history.state,'',returnUrl);
-  if(readDelivered().has(returned)){
-    celebrationPending=true;
-    openBook();
+  const receipt=receipts().get(returned);
+  const order=shopCatalog.find(o=>o.id===returned)||(returned===firstOrder.model?firstOrder:null);
+  if(order&&receipt){
+    addEventListener('shop-ready',()=>{
+      returnUrl.searchParams.delete('delivery');
+      history.replaceState(history.state,'',returnUrl);
+      const image=message.querySelector('img');
+      image.hidden=!order.portrait;
+      if(order.portrait)image.src='./order-art/'+order.portrait+'.webp';
+      message.querySelector('strong').textContent=order.witch;
+      message.querySelector('p').textContent=review(order,receipt);
+      message.querySelector('b').textContent='קיבלת '+coinText(receipt.coins??order.reward);
+      message.hidden=false;
+      celebrationPending=!receipt.partial;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>message.hidden=true,12000)));
+    },{once:true});
   }
 }
 

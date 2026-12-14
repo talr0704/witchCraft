@@ -1,6 +1,6 @@
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createNightTown,townWindowMaterial,townReady} from './night-town.js?v=7';
-import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=workshop-8';
+import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=delivery-1';
 import {createBakerPlayer} from './baker-player.js?v=6';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
