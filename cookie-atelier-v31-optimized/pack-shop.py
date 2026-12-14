@@ -1,5 +1,6 @@
 """Run from the game directory to rebuild shop.glb with shared textures."""
-import json, struct
+import json, struct, sys
+detailed = "--detailed" in sys.argv
 from pathlib import Path
 
 root = Path('..')
@@ -26,7 +27,10 @@ for asset in assets:
     # Exclude the exterior plane, plinth below the boards and unused steps/rails.
     if asset['id'] in ('group35-prototype0','group4-prototype0') or 64 <= asset['group'] <= 102:
         continue
-    raw = (root/low[asset['id']]).read_bytes()
+    part = int(asset['id'].split('prototype')[1])
+    upgrade = asset['group'] in (104, 106, 107) or (asset['group'] == 36 and 82 <= part <= 123)
+    source = asset['candidate_glb'] if detailed and upgrade else low[asset['id']]
+    raw = (root/source).read_bytes()
     total += len(raw)
     size = struct.unpack_from('<I', raw, 12)[0]
     g = json.loads(raw[20:20+size])
@@ -74,5 +78,5 @@ out.update(asset=dict(version='2.0'),scene=0,scenes=[dict(nodes=list(range(len(o
 header = json.dumps(out,separators=(',',':')).encode()
 header += b' '*(-len(header)%4)
 result = struct.pack('<4sIII4s',b'glTF',2,28+len(header)+len(data),len(header),b'JSON')+header+struct.pack('<I4s',len(data),b'BIN\0')+data
-Path('shop.glb').write_bytes(result)
+Path('shop-detail.glb' if detailed else 'shop.glb').write_bytes(result)
 print(len(out['nodes']), total, len(result), copies, len(out['images']),len(out['textures']))

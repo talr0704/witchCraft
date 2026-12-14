@@ -43,10 +43,27 @@ function updateCamera(dt=0){
   if(violet)violet.visible=offset.length()*followScale>.48;
 }
 updateCamera();
+const quality=new URLSearchParams(location.search).get('quality');
+const light=quality==='light'||(quality!=='detail'&&(
+  navigator.connection?.saveData||navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4));
+let sharp=false,fastFrames=0,slowFrames=0;
+function adaptResolution(dt){
+  if(light||document.hidden)return;
+  if(!sharp){
+    fastFrames=dt<.021?fastFrames+1:0;
+    if(fastFrames<120||innerWidth*innerHeight>=2100000)return;
+  }else{
+    slowFrames=dt>.031?slowFrames+1:0;
+    if(slowFrames<12)return;
+  }
+  sharp=!sharp;
+  fastFrames=slowFrames=0;
+  resizeView();
+}
 function resizeView(){
   camera.aspect=innerWidth/innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(devicePixelRatio,1));
+  renderer.setDrawingBufferSize(innerWidth,innerHeight,Math.min(sharp?1.2:1,Math.sqrt(2100000/(innerWidth*innerHeight))));
   renderer.domElement.style.width=innerWidth+'px';
   renderer.domElement.style.height=innerHeight+'px';
 }
@@ -58,7 +75,9 @@ shell.scale.set(span,1,depth);
 scene.add(shell);
 const doorway=createNightTown(shell);
 const batches=[];
-const shopLoad=Promise.all([loader.loadAsync('./shop.glb?v=1'),townReady]);
+const loadLight=()=>loader.loadAsync('./shop.glb?v=1');
+const model=light?loadLight():loader.loadAsync('./shop-detail.glb?v=1').catch(loadLight);
+const shopLoad=Promise.all([model,townReady]);
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
 // from family-103's captured hierarchy to optimized prototype + instance IDs.
@@ -367,12 +386,12 @@ function createShelfDecor(){
   const matte=new T.MeshStandardMaterial({roughness:.65});
   const glaze=new T.MeshStandardMaterial({roughness:.28});
   const batches=new Map();
-  const disc=new T.CylinderGeometry(1,1,1,8);
-  const frosting=new T.SphereGeometry(1,8,5);
+  const disc=new T.CylinderGeometry(1,1,1,light?8:16);
+  const frosting=new T.SphereGeometry(1,light?8:14,light?5:9);
   const label=new T.BoxGeometry(1,1,1);
   const bottle=new T.LatheGeometry([
     [0,0],[.072,0],[.09,.041],[.087,.114],[.035,.167],[.033,.221],[0,.221]
-  ].map(([radius,height])=>new T.Vector2(radius,height)),8);
+  ].map(([radius,height])=>new T.Vector2(radius,height)),light?8:16);
   const tilt=new T.Matrix4();
   const place=(geometry,material,color,x,y,z,sx,sy,sz,angle=0)=>{
     if(!batches.has(geometry))batches.set(geometry,{material,items:[]});
@@ -688,6 +707,7 @@ function updateDrawers(dt){
 
 function renderFrame(){
   const dt=Math.min(.1,moveClock.getDelta());
+  adaptResolution(dt);
   bakerPlayer.update(dt);
   updateFixtures(dt);
   updateDoor(dt);
