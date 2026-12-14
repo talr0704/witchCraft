@@ -217,6 +217,22 @@ const footprint=new T.Matrix4().makeScale(span,1,depth);
 // Keep the entrance end fixed and run the planks under the rear bricks.
 const floorFit=footprint.clone().multiply(new T.Matrix4().makeTranslation(0,0,.075))
   .multiply(new T.Matrix4().makeScale(1,1,1.025));
+// Keep the parchment continuous across its curved edges. The exported
+// beveled face folds across the lettering on both shop quality levels.
+function parchmentGeometry(){
+  const outline=new T.Shape();
+  outline.moveTo(-.39,-.087);
+  outline.quadraticCurveTo(0,.041,.39,-.087);
+  outline.lineTo(.39,.087);
+  outline.quadraticCurveTo(0,.215,-.39,.087);
+  outline.closePath();
+  const paper=new T.ExtrudeGeometry(outline,{
+    depth:.039,curveSegments:36,bevelSegments:3,bevelSize:.003,bevelThickness:.003
+  }).translate(0,0,-.009);
+  const uv=paper.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)+.4)/.8,(uv.getY(i)+.1)/.27);
+  return paper;
+}
 const shop=(await model).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
@@ -244,7 +260,8 @@ for(const mesh of shop.children){
   if(asset.group===36&&part>=82&&part<=123){
     for(const base of bases)base.premultiply(windowFit);
   }
-  const inst=new T.InstancedMesh(mesh.geometry,windowMaterial(mesh.material,asset.id),placements.length);
+  const geometry=asset.id==="group107-prototype10"?parchmentGeometry():mesh.geometry;
+  const inst=new T.InstancedMesh(geometry,windowMaterial(mesh.material,asset.id),placements.length);
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
   placements.forEach((base,index)=>{

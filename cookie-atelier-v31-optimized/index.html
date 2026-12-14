@@ -65,7 +65,7 @@ const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=plaster-1'),
+    import('./src/main.js?v=scroll-1'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
   requestAnimationFrame(() => {
