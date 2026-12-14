@@ -14,7 +14,6 @@ body{overflow:hidden}
 #drag-label{position:fixed;top:0;left:0;z-index:5;pointer-events:none;translate:-50% calc(-100% - 14px);padding:7px 12px;border-radius:12px;background:#874222;color:#fffaf4;font-size:.85rem;box-shadow:0 4px 12px #552d1d44}
 button[aria-pressed="true"]{background:#874222;color:#fffaf4}
 button:disabled{opacity:.45;cursor:default}
-#progress{font-size:.78rem;color:#704630;margin:0 0 7px}
 #finish-dialog{border:0;border-radius:20px;color:inherit;background:#fffaf4;padding:23px;max-width:calc(100% - 28px)}
 #finish-dialog::backdrop{background:#46211455}
 @media(max-width:550px){header{top:9px;right:9px;padding:9px 12px;max-width:calc(100% - 18px)}h1{font-size:1.06rem}button{font-size:.81rem;padding:6px 9px}#tray{padding:8px}#parts{margin:5px 0}#progress{margin-bottom:4px}}header{position:absolute;z-index:1;top:18px;right:18px;padding:15px 19px;background:#fffaf1ed;border:1px solid #e8cfb2;border-radius:19px}
@@ -27,7 +26,6 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 #return-shop{color:#784f28;font-size:.86rem}
 #order-balance{font-size:.81rem;color:#784f28}
 #active-order{border-top:1px solid #ead7c1;border-bottom:1px solid #ead7c1;padding:7px 0;margin:0 0 8px}
-#order-title{font-size:.87rem}
 #order-checks{display:flex;flex-wrap:wrap;gap:4px 12px;padding:0;margin:5px 0;list-style:none;font-size:.78rem}
 #order-checks .done{color:#446a45}
 #order-board{width:min(560px,calc(100% - 24px));max-height:80dvh;padding:18px;border-radius:22px;border:1px solid #e6ceb5;background:#fff9f0;color:#552d1d}
@@ -38,8 +36,8 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
-<link rel="stylesheet" href="./workshop.css?v=5">
-<script type="module" src="./src/workshop-art.js"></script>
+<link rel="stylesheet" href="./workshop.css?v=6">
+<script type="module" src="./src/workshop-art.js?v=2"></script>
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
@@ -53,7 +51,6 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   <button data-model="moon" aria-pressed="false">סהר קקאו מכושף</button>
   <button data-model="marshmallow" aria-pressed="true">בית מרשמלו</button>
 </nav></header>
-<strong id="order-title" hidden></strong>
 <section id="tray" aria-label="כלי הרכבה" hidden>
 
   <section id="active-order" hidden aria-label="הזמנה פעילה">
@@ -61,7 +58,6 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
     <ul id="order-checks"></ul>
 
   </section>
-  <div id="progress"></div>
   <div id="tabs" aria-label="סוג חלקים">
     <button data-tab="build" aria-pressed="true">חלקי המבנה</button>
     <button data-tab="cookies" aria-pressed="false">עוגיות וקישוטים</button>
@@ -1607,7 +1603,7 @@ ground.receiveShadow=true;
 scene.add(ground);
 
 const ui = Object.fromEntries(
-  ['tray','hint','parts','progress','tabs','undo','drag-label','models']
+  ['tray','hint','parts','tabs','undo','drag-label','models']
     .map(id=>[id,document.getElementById(id)])
 );
 const canvas=renderer.domElement;
@@ -1647,7 +1643,6 @@ const orderPanel=document.getElementById('active-order');
 const orderList=document.getElementById('order-list');
 const orderMessage=document.getElementById('order-message');
 const orderBalance=document.getElementById('order-balance');
-const orderTitle=document.getElementById('order-title');
 const orderChecks=document.getElementById('order-checks');
 const submitOrder=document.getElementById('submit-order');
 
@@ -1668,12 +1663,9 @@ function totalCoins() {
 }
 function renderOrder() {
   orderBalance.textContent=totalCoins()+' מטבעות';
-  orderTitle.hidden=orderPanel.hidden=submitOrder.hidden=!activeOrder;
+  orderPanel.hidden=submitOrder.hidden=!activeOrder;
   if(!activeOrder) return;
-  orderTitle.textContent=activeOrder.house;
-  const client=document.createElement('small');
-  client.textContent=activeOrder.witch;
-  orderTitle.append(client);
+  orderPanel.setAttribute("aria-label",activeOrder.house+" · "+activeOrder.witch);
   const matching=models.get(activeOrder.model)===currentModel;
   orderChecks.replaceChildren();
   for(const {label,current,total} of requirements(activeOrder,models.get(activeOrder.model))) {
@@ -1686,13 +1678,6 @@ function renderOrder() {
     item.append(count);
     orderChecks.append(item);
   }
-  const roofCount=document.createElement('li');
-  roofCount.className='roof-count';
-  roofCount.textContent='עוגיות על הגג';
-  const amount=document.createElement('b');
-  amount.textContent=models.get(activeOrder.model).decorations.filter(d=>d.kind==='cookie').length;
-  roofCount.append(amount);
-  orderChecks.append(roofCount);
   submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
 }
 function openOrderBoard(message='') {
@@ -1810,10 +1795,6 @@ function button(label,id,disabled=false) {
 function refresh() {
   setGhost();
   renderOrder();
-  ui.progress.style.setProperty('--built',100*placed.size/parts.size+'%');
-  ui.progress.dataset.preview=String(reference);
-  const baked=decorations.filter(item=>item.kind==='cookie').length;
-  ui.progress.textContent=reference?'דגם לדוגמה · מורכב ומקושט':placed.size+' מתוך '+parts.size+' חלקים · '+baked+' עוגיות על הגג';
   ui.undo.disabled=!history.length||finished;
   ui.undo.hidden=finished||reference;
   ui.tabs.hidden=finished||reference;

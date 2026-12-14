@@ -36,14 +36,16 @@ function paint(el,w,h){
     return result;
   }
   if(el.id==='order-checks'){
-    // Keep the paper and rules aligned with the five lines of live text.
+    // Keep the paper and rules aligned with the lines of live text.
     // Reuse the empty fourth row under the individual round illustrations.
     const top=parseFloat(style.paddingTop),bottom=h-parseFloat(style.paddingBottom);
-    const row=(bottom-top)/5;
+    const rows=el.childElementCount;
+    if(!rows)return;
+    const row=(bottom-top)/rows;
     patch(0,0,sw,25,0,0,w,top);
-    for(let i=0;i<5;i++)patch(0,175,sw,i===4?46:50,0,top+i*row,w,row+.4);
+    for(let i=0;i<rows;i++)patch(0,175,sw,i===rows-1?46:50,0,top+i*row,w,row+.4);
     patch(0,272,sw,16,0,bottom,w,h-bottom);
-    for(const [i,a,b,c,d] of [[0,216,30,39,39],[1,212,83,46,33],[2,216,128,43,41],[1,27,78,30,42],[2,27,131,29,40],[4,214,229,42,40]]){
+    for(const [i,a,b,c,d] of [[0,216,30,39,39],[1,212,83,46,33],[2,216,128,43,41],[1,27,78,30,42],[2,27,131,29,40]]){
       const s=Math.min(w/sw,row/(d+2));
       patch(a,b,c,d,(a+c/2)*w/sw-c*s/2,top+(i+.5)*row-d*s/2,c*s,d*s);
     }
@@ -53,8 +55,6 @@ function paint(el,w,h){
       horizontal=[62,94,240,272];vertical=[75,427];
     }else if(el.tagName==='HEADER'){
       horizontal=[200,222,512,540];vertical=[79,178];
-    }else if(el.id==='order-title'){
-      horizontal=[119,132,322,340];vertical=[88,165];
     }else if(el.dataset.tab){
       horizontal=[31,47,128,144];vertical=[59,sh-24];
     }else if(el.dataset.icon&&sw===330){
@@ -75,7 +75,7 @@ sheet.onload=()=>{
       paint(target,size.inlineSize,size.blockSize);
     }
   });
-  const selector='header,#order-title,#tray,#order-checks,#order-balance,#return-shop,button';
+  const selector='header,#tray,#order-checks,#order-balance,button';
   document.querySelectorAll(selector).forEach(el=>observer.observe(el));
   for(const id of ['parts','order-list']){
     new MutationObserver(changes=>{
