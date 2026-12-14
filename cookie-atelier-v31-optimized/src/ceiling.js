@@ -18,14 +18,43 @@ export function rafters(bases,part){
   }));
 }
 
+// Fine stipple and soft roller marks, generated once and filtered at distance.
+function paintGrain(){
+  const size=256, pixels=new Uint8Array(size*size*4);
+  let seed=81;
+  function random(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296-.5;
+  }
+  for(let i=0;i<size*size;i++){
+    const value=224+random()*52;
+    pixels.set([value,value,value,255],4*i);
+  }
+  const texture=new T.DataTexture(pixels,size,size);
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;
+  texture.generateMipmaps=true;
+  texture.magFilter=T.LinearFilter;
+  texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.needsUpdate=true;
+  return texture;
+}
+
 export function ceiling(shell,span,mist){
   const wood=new T.MeshStandardMaterial({color:0xa8532d,roughness:.74});
   const dark=new T.MeshStandardMaterial({color:0x703320,roughness:.8});
   const gilt=new T.MeshStandardMaterial({color:0xe39a42,metalness:.46,roughness:.39});
-  const plaster=new T.MeshStandardMaterial({color:0xffe5b5,roughness:1,side:T.DoubleSide});
+  const grain=paintGrain();
+  const plaster=new T.MeshStandardMaterial({map:grain,bumpMap:grain,bumpScale:.052,color:new T.Color(0xffe5b5).multiplyScalar(255/224),roughness:1,side:T.DoubleSide});
   const groups=new Map();
   function add(material,geometry,x,y,z,angle=0){
     geometry.rotateZ(angle).translate(x,y,z);
+    if(material===plaster){
+      const {position,uv}=geometry.attributes;
+      const roof=angle!==0;
+      for(let i=0;i<uv.count;i++){
+        uv.setXY(i,position.getX(i)*span/1.65,(roof?position.getZ(i)*shell.scale.z:position.getY(i))/2.55);
+      }
+    }
     if(!groups.has(material))groups.set(material,[]);
     groups.get(material).push(geometry);
   }
@@ -69,11 +98,11 @@ export function ceiling(shell,span,mist){
   beam(dark,.045,1.45,.04,.1,4.57,-2.25);
 
   // Compensate for the wider room so the round window stays circular.
-  const y=4.36;
+  const y=4.40, scale=.92;
   const glass=new T.CircleGeometry(.66,64);
-  add(mist,glass.scale(1/span,1,1),0,y,3.105);
+  add(mist,glass.scale(scale/span,scale,scale),0,y,3.105);
   function ring(mat,r,t,x,dy,z){
-    add(mat,new T.TorusGeometry(r,t,8,64).scale(1/span,1,1),x/span,y+dy,z);
+    add(mat,new T.TorusGeometry(r,t,8,64).scale(scale/span,scale,scale),x*scale/span,y+dy*scale,z);
   }
   ring(dark,.686,.092,0,0,3.06);
   ring(wood,.65,.072,0,0,3);
@@ -83,7 +112,7 @@ export function ceiling(shell,span,mist){
     const a=i*Math.PI/2;
     const x=Math.cos(a),dy=Math.sin(a);
     ring(wood,.179,.022,.409*x,.409*dy,3.025);
-    add(gilt,new T.SphereGeometry(.038,12,8),.597*x/span,y+.597*dy,2.95);
+    add(gilt,new T.SphereGeometry(.038*scale,12,8),.597*x*scale/span,y+.597*dy*scale,2.95);
   }
   for(const [mat,items] of groups){
     const merged=mergeGeometries(items.map(g=>g.index?g.toNonIndexed():g));

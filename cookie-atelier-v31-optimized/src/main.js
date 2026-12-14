@@ -1,4 +1,4 @@
-import {ceiling,rafters} from './ceiling.js?v=mist';
+import {ceiling,rafters} from './ceiling.js?v=plaster-1';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=delivery-2';
