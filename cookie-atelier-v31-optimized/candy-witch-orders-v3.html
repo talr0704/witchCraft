@@ -38,7 +38,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
-<link rel="stylesheet" href="./workshop.css?v=3">
+<link rel="stylesheet" href="./workshop.css?v=4">
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
@@ -52,10 +52,11 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
   <button data-model="moon" aria-pressed="false">סהר קקאו מכושף</button>
   <button data-model="marshmallow" aria-pressed="true">בית מרשמלו</button>
 </nav></header>
+<strong id="order-title" hidden></strong>
 <section id="tray" aria-label="כלי הרכבה" hidden>
 
   <section id="active-order" hidden aria-label="הזמנה פעילה">
-    <strong id="order-title"></strong>
+
     <ul id="order-checks"></ul>
 
   </section>
@@ -1669,7 +1670,7 @@ function totalCoins() {
 }
 function renderOrder() {
   orderBalance.textContent=totalCoins()+' מטבעות';
-  orderPanel.hidden=submitOrder.hidden=!activeOrder;
+  orderTitle.hidden=orderPanel.hidden=submitOrder.hidden=!activeOrder;
   if(!activeOrder) return;
   orderTitle.textContent=activeOrder.house;
   const client=document.createElement('small');
@@ -1680,13 +1681,20 @@ function renderOrder() {
   for(const {label,current,total} of requirements(activeOrder,models.get(activeOrder.model))) {
     const item=document.createElement('li');
     item.className=current>=total?'done':'';
-    item.textContent=(current>=total?'✓ ':'')+label;
+    item.textContent=label.replace('עוגייה · ','').replace('קווי זילוף · ','זילוף ');
     const count=document.createElement('b');
     count.dir='ltr';
     count.textContent=Math.min(current,total)+'/'+total;
     item.append(count);
     orderChecks.append(item);
   }
+  const roofCount=document.createElement('li');
+  roofCount.className='roof-count';
+  roofCount.textContent='עוגיות על הגג';
+  const amount=document.createElement('b');
+  amount.textContent=models.get(activeOrder.model).decorations.filter(d=>d.kind==='cookie').length;
+  roofCount.append(amount);
+  orderChecks.append(roofCount);
   submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
 }
 function openOrderBoard(message='') {
@@ -1796,8 +1804,8 @@ function button(label,id,disabled=false) {
   element.disabled=disabled;
   element.dataset.part=id;
   element.dataset.icon=tab==='cookies'?'cookie':tab==='icing'?'icing':
-    label.includes('קדמי')?'front':label.includes('אחורי')?'back':
-    label.includes('קיר')?'side':label.includes('גג')?'roof':'brick';
+    label.includes('קיר')&&label.includes('קדמי')?'front':label.includes('קיר')&&label.includes('אחורי')?'back':
+    label.includes('קיר')?(label.includes('ימני')?'right':'side'):label.includes('גג')?'roof':'brick';
   element.setAttribute('aria-pressed',String(id===selected));
   return element;
 }
