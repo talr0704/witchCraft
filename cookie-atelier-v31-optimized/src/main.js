@@ -1,6 +1,6 @@
-import {ceiling,rafters} from './ceiling.js';
+import {ceiling,rafters} from './ceiling.js?v=mist';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
-import {createNightTown,townWindowMaterial,townReady} from './night-town.js?v=7';
+import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=delivery-2';
 import {createBakerPlayer} from './baker-player.js?v=6';
 import * as T from 'three';
@@ -9,8 +9,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
 const scene=new T.Scene(),renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'}),loader=new GLTFLoader(),world=new T.Group(),interactive=new T.Group();
-scene.background=new T.Color('#343047');renderer.shadowMap.enabled=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffe8d4,0x87617b,.85));
-const sun=new T.DirectionalLight(0xffd5a0,2.1);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.85);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();
+scene.background=new T.Color('#343047');renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.92;document.body.append(renderer.domElement);scene.add(world,interactive,new T.HemisphereLight(0xffdcc7,0x926589,.53));
+const sun=new T.DirectionalLight(0xffca89,1.85);sun.position.set(-5,10,7);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);const fill=new T.DirectionalLight(0xc8b5ff,.48);fill.position.set(5,5,-4);scene.add(fill);const pmrem=new T.PMREMGenerator(renderer);scene.environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;pmrem.dispose();scene.environmentIntensity=.32;
 const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 // Orbit a separate camera so wall limits never change the preferred distance.
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
@@ -74,11 +74,11 @@ resizeView();
 const shell=new T.Group();
 shell.scale.set(span,1,depth);
 scene.add(shell);
-const doorway=createNightTown(shell);
+const doorway=createDoorMist(shell);
 const batches=[];
 const loadLight=()=>loader.loadAsync('./shop.glb?v=1');
 const model=light?loadLight():loader.loadAsync('./shop-detail.glb?v=1').catch(loadLight);
-const shopLoad=Promise.all([model,townReady]);
+
 const drawers=[],counterDrawers=[{open:false,offset:0,items:[]},{open:false,offset:0,items:[]},{open:false,offset:0,items:[]}];let pointerStart;
 // Exact descendants of the three original make_counter() drawer roots, mapped
 // from family-103's captured hierarchy to optimized prototype + instance IDs.
@@ -217,7 +217,7 @@ const footprint=new T.Matrix4().makeScale(span,1,depth);
 // Keep the entrance end fixed and run the planks under the rear bricks.
 const floorFit=footprint.clone().multiply(new T.Matrix4().makeTranslation(0,0,.075))
   .multiply(new T.Matrix4().makeScale(1,1,1.025));
-const shop=(await shopLoad)[0].scene;
+const shop=(await model).scene;
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
 arrangeShop();
@@ -244,7 +244,7 @@ for(const mesh of shop.children){
   if(asset.group===36&&part>=82&&part<=123){
     for(const base of bases)base.premultiply(windowFit);
   }
-  const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material,asset.id,mesh.geometry,placements),placements.length);
+  const inst=new T.InstancedMesh(mesh.geometry,windowMaterial(mesh.material,asset.id),placements.length);
   const batch={inst,asset,instances:asset.instances};
   inst.userData.batch=batch;
   placements.forEach((base,index)=>{
@@ -341,7 +341,7 @@ function closeBakery(){
     }
   }
   shell.add(upper);
-  ceiling(shell,span,doorway.material.map);
+  ceiling(shell,span,mist);
   fill(-4.09,1.78,.05,.16,3.64,6.4);
   fill(4.09,1.78,.05,.16,3.64,6.4);
 
@@ -654,6 +654,34 @@ async function loadBaker(){
     scene.add(actor);
 }
 await loadBaker();
+const resolution=light?768:1536;
+sun.shadow.mapSize.set(resolution,resolution);
+Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:26});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias=-.00025;
+sun.shadow.normalBias=.018;
+
+// The closed roof and masonry must not block the indoor key light.
+scene.traverse(obj=>{
+  if(!obj.isMesh||obj.material===mist||obj.material.transparent)return;
+  const group=obj.userData.batch?.asset.group;
+  obj.receiveShadow=true;
+  obj.castShadow=obj.parent!==shell && !(group<=36);
+});
+const flames=[];
+for(const {asset,inst} of batches){
+  if(![38,47,56].includes(asset.group)||!asset.id.endsWith('prototype0'))continue;
+  const matrix=new T.Matrix4();
+  inst.getMatrixAt(0,matrix);
+  const lamp=new T.PointLight(0xffa344,6,5,2);
+  lamp.position.setFromMatrixPosition(matrix);
+  scene.add(lamp);
+  flames.push(lamp);
+  inst.material=inst.material.clone();
+  inst.material.emissive.setHex(0xffb443);
+  inst.material.emissiveIntensity=2.5;
+}
+let elapsed=0;
 const drawerMatrix=new T.Matrix4();
 function updateDrawers(dt){
   const blend=1-Math.exp(-8*dt);
@@ -679,6 +707,11 @@ function updateDrawers(dt){
 function renderFrame(){
   const dt=Math.min(.1,moveClock.getDelta());
   adaptResolution(dt);
+  advanceMist(dt);
+  elapsed+=dt;
+  flames.forEach((lamp,i)=>{
+    lamp.intensity=6+.25*Math.sin(elapsed*4+i*3)+.14*Math.sin(elapsed*9.7+i);
+  });
   bakerPlayer.update(dt);
   updateFixtures(dt);
   updateDoor(dt);

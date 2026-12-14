@@ -18,7 +18,7 @@ export function rafters(bases,part){
   }));
 }
 
-export function ceiling(shell,span,town){
+export function ceiling(shell,span,mist){
   const wood=new T.MeshStandardMaterial({color:0xa8532d,roughness:.74});
   const dark=new T.MeshStandardMaterial({color:0x703320,roughness:.8});
   const gilt=new T.MeshStandardMaterial({color:0xe39a42,metalness:.46,roughness:.39});
@@ -71,9 +71,7 @@ export function ceiling(shell,span,town){
   // Compensate for the wider room so the round window stays circular.
   const y=4.36;
   const glass=new T.CircleGeometry(.66,64);
-  const uv=glass.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,.50+(uv.getX(i)-.5)*.265,.27+uv.getY(i)*.72);
-  add(new T.MeshBasicMaterial({map:town,side:T.DoubleSide,toneMapped:false}),glass.scale(1/span,1,1),0,y,3.105);
+  add(mist,glass.scale(1/span,1,1),0,y,3.105);
   function ring(mat,r,t,x,dy,z){
     add(mat,new T.TorusGeometry(r,t,8,64).scale(1/span,1,1),x/span,y+dy,z);
   }

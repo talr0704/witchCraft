@@ -1,71 +1,70 @@
 import * as T from 'three';
 
-const map=new T.Texture();
-export const townReady=new T.ImageLoader().loadAsync(new URL('../town.png?v=enchanted',import.meta.url).href).then(image=>{
-  map.image=image;
-  map.needsUpdate=true;
-});
-map.colorSpace=T.SRGBColorSpace;
-
-// The doorway is the only independent backdrop. Windows use the actual
-// arched glass from shop.glb, with the colored tracery layered in front.
-export function createNightTown(scene){
-  const geometry=new T.PlaneGeometry(1.19,2.34);
-  const uv=geometry.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setX(i,.51+(uv.getX(i)-.5)*.20);
-  const doorway=new T.Mesh(geometry,new T.MeshBasicMaterial({map,toneMapped:false}));
+const time={value:0};
+export function advanceMist(dt){time.value+=dt}
+export function createDoorMist(scene){
+  const doorway=new T.Mesh(new T.PlaneGeometry(1.19,2.34),mist);
   doorway.position.set(-3,1.21,-2.92);
   doorway.visible=false;
   scene.add(doorway);
   return doorway;
 }
 
-// Project the panorama onto each pane using its own world-space axes.
-// A bounded view-dependent offset adds parallax without exposing an edge.
-const landscape=new T.ShaderMaterial({
-  uniforms:{town:{value:map}},
+// Use room coordinates so the mist is continuous across adjacent panes.
+export const mist=new T.ShaderMaterial({
+  side:T.DoubleSide,uniforms:{time},
   vertexShader:`
-    attribute float townCenter, paneHeight, paneSpan;
-    varying vec2 panoramaUV;
+    varying vec2 sky;
     void main(){
-      mat4 frame=modelMatrix*instanceMatrix;
-      vec3 right=normalize(frame[0].xyz);
-      vec3 eye=cameraPosition-frame[3].xyz;
-      float height=length(frame[1].xyz)*paneSpan;
-      float x=position.x*length(frame[0].xyz);
-      float u=townCenter+x/(3.0*height)-.035*clamp(dot(eye,right)/4.0,-1.0,1.0);
-      float v=paneHeight;
-      panoramaUV=vec2(u,v);
-      gl_Position=projectionMatrix*viewMatrix*frame*vec4(position,1.0);
-    }
-  `,
+      vec4 p=vec4(position,1.);
+      #ifdef USE_INSTANCING
+        p=instanceMatrix*p;
+      #endif
+      p=modelMatrix*p;
+      vec3 ray=normalize(p.xyz-cameraPosition);
+      sky=vec2(p.x+p.z,p.y)+.18*vec2(ray.x+ray.z,ray.y);
+      gl_Position=projectionMatrix*viewMatrix*p;
+    }`,
   fragmentShader:`
-    uniform sampler2D town;
-    varying vec2 panoramaUV;
-    void main(){
-      gl_FragColor=texture2D(town,panoramaUV);
-      #include <colorspace_fragment>
+    varying vec2 sky;
+    uniform float time;
+    float hash(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
     }
-  `
+    float noise(vec2 p){
+      vec2 i=floor(p),f=fract(p);
+      f=f*f*(3.-2.*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                 mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+    }
+    float lights(vec2 p){
+      vec2 id=floor(p);
+      float seed=hash(id);
+      vec2 d=fract(p)-.25-.5*vec2(seed,hash(id+8.));
+      float r=length(d);
+      float pulse=.5+.5*sin(time*(1.4+seed)+seed*91.);
+      float star=exp(-65.*min(abs(d.x),abs(d.y))-14.*r);
+      return smoothstep(.34,.88,seed)*(.12+pulse*pulse)*
+        (3.*exp(-950.*r*r)+.65*exp(-60.*r*r)+star);
+    }
+    void main(){
+      vec2 p=sky*vec2(1.25,2.1);
+      float t=time*.055;
+      float n=noise(p+vec2(t,0.));
+      n=.55*n+.3*noise(p*2.2+n-t)+.15*noise(p*4.8+t);
+      vec3 c=mix(vec3(.018,.011,.085),vec3(.24,.13,.55),smoothstep(.18,.76,n));
+      c+=vec3(.26,.34,.44)*smoothstep(.4,.86,n+.13*cos(sky.y*1.6-1.));
+      c+=vec3(1.,.64,.22)*lights(sky*3.1-vec2(.04,.11)*time);
+      c+=vec3(.44,.64,1.)*.48*lights(sky*5.7+vec2(.03,-.08)*time);
+      gl_FragColor=vec4(c,1.);
+      #include <colorspace_fragment>
+    }`
 });
 
-export function townWindowMaterial(material,id,geometry,placements){
-  if(id==='group36-prototype83'||id==='group36-prototype124'){
-    geometry.computeBoundingBox();
-    const {min,max}=geometry.boundingBox;
-    const centers=placements.map(m=>{
-      if(id==='group36-prototype124')return .625;
-      if(m.elements[12]>0)return .83;
-      return m.elements[14]>0?.205:.415;
-    });
-    geometry.setAttribute('townCenter',new T.InstancedBufferAttribute(new Float32Array(centers),1));
-    const position=geometry.attributes.position;
-    const heights=new Float32Array(position.count);
-    for(let i=0;i<position.count;i++)heights[i]=(position.getY(i)-min.y)/(max.y-min.y);
-    geometry.setAttribute('paneHeight',new T.BufferAttribute(heights,1));
-    geometry.setAttribute('paneSpan',new T.InstancedBufferAttribute(new Float32Array(centers.length).fill(max.y-min.y),1));
-    return landscape;
-  }
+export function windowMaterial(material,id){
+  if(id==='group36-prototype83'||id==='group36-prototype124')return mist;
   const color={
     MAT_Glass_Frosted:0xcab9e7,
     MAT_Glass_SugarPinkAmber:0xe99eaf,
