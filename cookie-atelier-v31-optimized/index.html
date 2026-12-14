@@ -10,9 +10,10 @@ canvas{display:block;touch-action:none}
 #violet-controls button:focus-visible,#violet-controls select:focus-visible{outline:2px solid #ffe2a7;outline-offset:3px}
 #violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
 </style><link rel="stylesheet" href="./src/messages.css?v=2">
-<link rel="stylesheet" href="./src/mobile.css">
+<link rel="stylesheet" href="./src/mobile.css?v=portrait1">
 <div id="atelier-startup" dir="rtl" role="status">
-  <iframe title="החנות נפתחת…" sandbox="allow-scripts" src="./loading.html?v=3"></iframe>
+  <iframe title="החנות נפתחת…" sandbox="allow-scripts" src="./loading.html?v=4"></iframe>
+  <section id="oven" hidden><div><i></i></div>מחממים את התנור…</section>
   <div hidden>טעינת המשחק נכשלה. <button onclick="location.reload()">נסי שוב</button></div>
 </div>
 <section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
@@ -47,24 +48,33 @@ canvas{display:block;touch-action:none}
     <p class="book-label">להשלמת ההזמנה בסדנה</p>
     <ul id="shop-requirements"></ul>
     <p id="shop-order-feedback" hidden>הבית נמסר בהצלחה. המטבעות נוספו לקופה.</p>
+    <div id="prize"></div>
     <a id="build-shop-order" hidden></a>
   </article>
 </div>
   <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
 </dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
+const phone=matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:790px)');
+const oven=document.querySelector('#oven');
+if(phone.matches)oven.hidden=false;
 const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=mobile-1'),
+    import('./src/main.js?v=portrait-1'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
+  if(phone.matches){
+    oven.style.setProperty('--loaded','100%');
+    await new Promise(resolve=>setTimeout(resolve,240));
+  }
   requestAnimationFrame(() => {
     screen.remove();
     dispatchEvent(new Event('shop-ready'));
   });
 } catch (error) {
+  oven.hidden=true;
   console.error('Game startup failed', error);
   screen.querySelector('iframe').remove();
   screen.querySelector('div').hidden = false;

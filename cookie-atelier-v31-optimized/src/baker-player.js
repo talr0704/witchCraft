@@ -77,6 +77,7 @@ export function createBakerPlayer({camera,controls,interactions,interactionMarke
     if(target?.drawerPicker&&selection.point)drawerPicker.value=String(selection.slot);
     if(nearby===target)return;
     nearby=target;
+    playerControls.dataset.target=target?.id??'';
     interactButton.hidden=!target;
     drawerPicker.hidden=!target?.drawerPicker;
     if(target)actionLabel.textContent=target.label;

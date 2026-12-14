@@ -38,6 +38,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 </style>
 <link rel="stylesheet" href="./workshop.css?v=mobile2">
 <script type="module" src="./src/workshop-art.js?v=2"></script>
+<link rel="stylesheet" href="./src/phone-workshop.css" media="(pointer:coarse) and (max-width:790px) and (orientation:portrait)">
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
@@ -1671,6 +1672,88 @@ function requirements(order,model) {
 function totalCoins() {
   return balanceFor(shopOrder?[...shopCatalog,firstOrder]:orders);
 }
+const narrow=matchMedia('(pointer:coarse) and (max-width:790px) and (orientation:portrait)');
+const phoneGame=!!shopOrder&&matchMedia('(pointer:coarse)').matches;
+const undone=[];
+let phone=false,thumb,strip,redo,mark,summary;
+if(phoneGame){
+  const {makePreviews}=await import('./src/phone-parts.js');
+  strip=document.createElement('nav');
+  strip.id='recipe-strip';
+  const back=document.createElement('a');
+  back.href=document.querySelector('#return-shop').href;
+  back.setAttribute('aria-label','חזרה למאפייה');
+  const details=document.createElement('button');
+  details.textContent='📜';
+  details.setAttribute('aria-label','פרטי ההזמנה');
+  summary=document.createElement('dialog');
+  summary.id='phone-recipe';
+  const close=document.createElement('button');
+  close.textContent='חזרה לבנייה';
+  close.onclick=()=>summary.close();
+  summary.append(document.createElement('h2'),document.createElement('p'),close);
+  details.onclick=()=>summary.showModal();
+  strip.append(back,details);
+  redo=document.createElement('button');
+  redo.id='redo';
+  redo.textContent='↷';
+  redo.setAttribute('aria-label','ביצוע חוזר');
+  redo.onclick=()=>{
+    const entry=undone.pop();
+    if(!entry)return;
+    const {item,links}=entry;
+    if(item.kind==='part'){
+      placed.add(item.id);
+      parts.get(item.id).group.visible=true;
+    }else{
+      for(const [parent,group] of links)parent.add(group);
+      decorations.push(item);
+    }
+    history.push(item);
+    notice='';
+    if(item.kind==='part')setTab('build');else refresh();
+  };
+  ui.undo.after(redo);
+  mark=document.createElement('span');
+  mark.id='placement-mark';
+  mark.textContent='+';
+  studio.append(mark);
+  document.body.append(strip,summary);
+  function phoneLayout(){
+    const previous=phone;
+    phone=narrow.matches;
+    if(activeOrder&&previous!==phone)camera.position.sub(orbit.target).multiplyScalar(phone?1.14:1/1.14).add(orbit.target);
+    if(phone&&!thumb)thumb=makePreviews(renderer);
+    document.body.classList.toggle('phone',phone);
+    strip.hidden=redo.hidden=mark.hidden=!phone;
+    if(!phone)summary.close();
+    ui.tabs.querySelectorAll('button').forEach((el,i)=>{
+      el.dataset.long??=el.textContent;
+      el.textContent=phone?['חלקי מבנה','קישוטים','זילוף'][i]:el.dataset.long;
+    });
+  }
+  phoneLayout();
+  narrow.addEventListener('change',()=>{phoneLayout();refresh();resize();});
+}
+function updateStrip(){
+  const rows=requirements(activeOrder,currentModel);
+  const counters=rows.map(({label,current,total},i)=>{
+    const el=document.createElement('span'),icon=document.createElement('i');
+    icon.className=i===0?'biscuit':label.includes('זילוף')?'cream':'treat';
+    if(icon.className==='treat')icon.textContent=label.includes('פרח')?'🌼':'🍪';
+    el.title=label;
+    el.classList.toggle('done',current>=total);
+    el.append(icon,Math.min(total,current)+'/'+total);
+    return el;
+  });
+  strip.replaceChildren(strip.firstElementChild,...counters,strip.lastElementChild);
+  summary.querySelector('h2').textContent=activeOrder.house;
+  summary.querySelector('p').textContent=[activeOrder.note,...rows.map(r=>r.label+' '+r.current+'/'+r.total),coinText(activeOrder.reward),coinText(totalCoins())+' בקופה'].join('\n');
+  redo.disabled=!undone.length;
+  const left=parts.size-placed.size;
+  if(left)submitOrder.textContent=left===1?'נותר חלק אחד':'נותרו '+left+' חלקים';
+  submitOrder.setAttribute('aria-label','הגשת הבית · '+submitOrder.textContent);
+}
 function renderOrder() {
   orderBalance.textContent=coinText(totalCoins());
   orderPanel.hidden=submitOrder.hidden=!activeOrder;
@@ -1689,6 +1772,8 @@ function renderOrder() {
     orderChecks.append(item);
   }
   submitOrder.textContent=matching?'הגשת הבית':'מעבר לבית המבוקש';
+  if(phone)updateStrip();
+  else if(phoneGame)submitOrder.removeAttribute('aria-label');
 }
 function openOrderBoard(message='') {
   orderMessage.textContent=message||orders.filter(order=>delivered.has(orderId(order))).length+' מתוך '+orders.length+' הזמנות נמסרו';
@@ -1798,6 +1883,7 @@ function setGhost() {
     child.receiveShadow=false;
   });
   house.add(ghost);
+  if(phone)ghost.userData.phoneCenter=new T.Box3().setFromObject(ghost).getCenter(new T.Vector3());
   scene.updateMatrixWorld(true);
 }
 function selectNextPart() {
@@ -1815,6 +1901,16 @@ function button(label,id,disabled=false) {
   const element=document.createElement('button');
   element.type='button';
   element.textContent=label;
+  if(phone){
+    element.prepend(thumb(tab+id,()=>{
+      if(tab==='build')return parts.get(id).group;
+      const sample=new T.Group();
+      if(tab==='cookies')makeCookie(id,sample);
+      else for(let i=0;i<4;i++)oval(creamColors[id][1],0,i*.1,0,.31-.06*i,.11,.31-.06*i,sample);
+      return sample;
+    }));
+    element.classList.toggle('done',disabled);
+  }
   element.disabled=disabled;
   element.dataset.part=id;
   element.dataset.icon=tab==='cookies'?'cookie':tab==='icing'?'icing':
@@ -1840,6 +1936,13 @@ function refresh() {
       if(placed.has(id)||!available(part)) continue;
       ui.parts.append(button(part.label,id));
     }
+    if(phone){
+      const completed=[...placed].reverse();
+      for(const [i,id] of completed.entries()){
+        const card=button(parts.get(id).label,id,true);
+        ui.parts.insertBefore(card,i===0?ui.parts.children[2]??null:null);
+      }
+    }
   } else if(tab==='cookies'){
     for(const [id,[label]] of Object.entries(cookies)) ui.parts.append(button(label,id));
   } else {
@@ -1857,7 +1960,12 @@ function refresh() {
     if(tab==='cookies')hint='בחרי עוגייה וגעי בגג להנחה.';
     if(tab==='icing')hint='גררי על הגג לזילוף. גררי ברקע לסיבוב.';
   }
+  if(phone&&tab==='build'&&selected)hint='הקישו על האזור הוורוד';
   ui.hint.textContent=notice||hint;
+  if(phone){
+    const current=ui.parts.querySelector('[aria-pressed=true]');
+    if(current)current.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
 }
 function cast(x,y,objects) {
   if(!objects.length) return null;
@@ -1900,6 +2008,7 @@ function placeAt(x,y) {
       const id=selected;
       placed.add(id);
       parts.get(id).group.visible=true;
+      if(phoneGame)undone.length=0;
       history.push({kind:'part',id});
       selectNextPart();
     }
@@ -1934,6 +2043,7 @@ function placeAt(x,y) {
         roof.add(group);
         const item={kind:'cookie',id:selected,group,radius};
         decorations.push(item);
+        if(phoneGame)undone.length=0;
         history.push(item);
       }
     }
@@ -2070,6 +2180,7 @@ function endStroke() {
     const groups=[...stroke.groups.values()];
     const item={kind:'icing',flavor:stroke.flavor,isLine:stroke.steps>=3,groups};
     decorations.push(item);
+    if(phoneGame)undone.length=0;
     history.push(item);
   }
   stroke=null;
@@ -2087,6 +2198,10 @@ function rollback(item) {
 ui.undo.onclick=()=>{
   if(!history.length) return;
   const item=history.pop();
+  if(phoneGame){
+    const links=item.kind==='part'?[]:(item.groups??[item.group]).map(group=>[group.parent,group]);
+    undone.push({item,links});
+  }
   rollback(item);
   notice='';
   if(item.kind==='part') setTab('build');
@@ -2142,6 +2257,7 @@ ui.parts.addEventListener('pointerdown',event=>{
 ui.parts.addEventListener('pointermove',event=>{
   if(paletteDrag?.pointer!==event.pointerId)return;
   if(!paletteDrag.dragging){
+    if(phone&&Math.abs(event.clientX-paletteDrag.startX)>Math.abs(event.clientY-paletteDrag.startY))return;
     const bounds=ui.parts.getBoundingClientRect();
     const dy=event.clientY-paletteDrag.startY;
     if(tab==='icing'||(event.clientY>=bounds.top&&event.clientX>=bounds.left&&event.clientX<=bounds.right)){
@@ -2285,7 +2401,7 @@ function resize() {
 }
 function reset() {
   orbit.target.set(0,currentModel.target,0);
-  const distance=currentModel.distance*Math.max(1,.83/camera.aspect);
+  const distance=currentModel.distance*Math.max(1,.83/camera.aspect)*(phone?1.14:1);
   const angle=currentModel===models.get('marshmallow')?[-5.1,2.15,9.0]:currentModel===models.get('moon')?[-3.2,1.32,10]:currentModel===models.get('winter')?[-6.3,2.45,8.4]:[-5.85,3.35,8.35];
   camera.position.copy(orbit.target).add(new T.Vector3(...angle).multiplyScalar(distance));
   orbit.update();
@@ -2308,7 +2424,19 @@ if(shopOrder){
 const layoutObserver=new ResizeObserver(resize);
 layoutObserver.observe(studio);
 addEventListener('resize',resize);
-renderer.setAnimationLoop(()=>{orbit.update();renderer.render(scene,camera);});
+const markerPoint=new T.Vector3();
+renderer.setAnimationLoop(()=>{
+  orbit.update();
+  renderer.render(scene,camera);
+  if(phone){
+    mark.hidden=!ghost;
+    if(ghost){
+      markerPoint.copy(ghost.userData.phoneCenter).project(camera);
+      mark.style.left=(markerPoint.x+1)*50+'%';
+      mark.style.top=(1-markerPoint.y)*50+'%';
+    }
+  }
+});
 } catch(error) {
   document.querySelector('#hint').textContent='הדגם לא נטען. בדקי את החיבור לאינטרנט ואת תמיכת הדפדפן ב־WebGL.';
   console.error(error);

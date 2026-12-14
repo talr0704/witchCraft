@@ -40,8 +40,14 @@ function refreshBook(){
     feedback.textContent=(receipt.partial?'נמסר חלקית':'נמסר בהצלחה')+' · '+coinText(receipt.coins??order.reward);
   }
   build.hidden=complete;
-  build.href='./candy-witch-orders-v3.html?workshop=10&from=shop&order='+order.id;
-  build.textContent='קבלי הזמנה · '+order.reward+' מטבעות';
+  build.href='./candy-witch-orders-v3.html?workshop=11&from=shop&order='+order.id;
+  if(matchMedia('(pointer:coarse) and (max-width:790px) and (orientation:portrait)').matches){
+    document.querySelector('#prize').textContent=coinText(order.reward);
+    build.textContent='קבלת הזמנה';
+    build.setAttribute('aria-label','קבלת הזמנה');
+    book.querySelector('.book-spread').scrollTop=0;
+    requirements.querySelectorAll('li').forEach((li,i)=>li.dataset.kind=i===0?'house':i>order.cookies.length?'icing':'cookie');
+  }else build.textContent='קבלי הזמנה · '+order.reward+' מטבעות';
 }
 
 export function openBook(){
@@ -60,6 +66,10 @@ function turnPage(step){
 
 previous.onclick=()=>turnPage(-1);
 next.onclick=()=>turnPage(1);
+matchMedia('(pointer:coarse) and (max-width:790px) and (orientation:portrait)').addEventListener('change',()=>{
+  build.removeAttribute('aria-label');
+  refreshBook();
+});
 addEventListener('pageshow',refreshBook);
 addEventListener('storage',event=>{
   if(event.key===saveKey||event.key===null)refreshBook();

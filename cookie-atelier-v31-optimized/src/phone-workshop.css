@@ -1,0 +1,43 @@
+@font-face{font-family:Heebo;src:url('../order-art/fonts/heebo.woff2');font-weight:400 800}
+body.phone{--dock:44dvh;font:800 min(4vw,2.25dvh) Heebo,sans-serif}
+.phone button,.phone a{font-family:inherit;touch-action:manipulation}
+.phone #studio{inset:0 0 var(--dock)}
+.phone #studio:before{inset:0 -12%;background-size:100% 141%}
+.phone #order-bar,.phone #active-order,.phone h1{display:none}
+.phone header{inset:9.4dvh 0 auto;width:100%;padding:0;min-height:0;background:none!important}
+.phone #hint{font:800 1.17em/1.1 Heebo;color:#fff0c9;text-shadow:0 2px 4px #431423;max-width:96%}
+.phone #hint:before,.phone #hint:after{content:"  ∿  ";color:#ffc553}
+.phone #tray{inset:auto 0 0;width:100%;height:var(--dock);padding:6dvh 5vw 3.4dvh;grid-template-columns:1fr;grid-template-rows:5.6dvh minmax(0,1fr) 6.6dvh;gap:1.4dvh;overflow:visible}
+.phone #tabs,.phone #tray #parts,.phone #tray #actions{grid-area:auto;width:100%;height:100%}
+.phone #tabs{gap:3px}
+.phone #tray #tabs button{min-height:0;padding:0;background:linear-gradient(#ffebc9,#edc096)!important;font:800 1em Heebo;color:#542317;border:1px solid #b17048;border-radius:9px;box-shadow:inset 0 2px #fff5dc,0 2px #935636}
+.phone #tray #tabs [aria-pressed=true]{background:linear-gradient(#ad542a,#6a2610)!important;color:white;outline:2px solid #fed47a;transform:none}
+.phone #tray #tabs button:disabled{opacity:.8;color:#732f27}
+.phone #tray #parts{display:flex;flex-flow:row nowrap;direction:rtl;padding:3px;gap:2%;align-items:flex-start;overflow:auto hidden;scroll-snap-type:x proximity}
+.phone #tray #parts button{position:relative;flex:0 0 32%;height:96%;min-height:0;max-height:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#ffedce,#ffdfb0)!important;border:1px solid #b37846;border-radius:10px;box-shadow:inset 0 1px 3px white,0 2px #c99059;padding:3px;text-align:center;font:800 .9em/1.1 Heebo;touch-action:pan-x;scroll-snap-align:start;filter:none}
+.phone #tray #parts button[aria-pressed=true]{outline:2px solid #ffad00;border-color:#fff;background:radial-gradient(#fffbd8,#ffcd77)!important;box-shadow:0 0 9px #ffb814}
+.phone #parts button:before,.phone #parts button:after{display:none}
+.phone #parts canvas{width:100%;height:74%;object-fit:contain;pointer-events:none}
+.phone #tray #actions{display:grid;grid-template-columns:16% 1fr 16%;gap:4%;direction:ltr}
+.phone #tray #actions button{width:100%;height:100%;min-height:0;max-width:none;padding:0;font:800 1.09em Heebo;direction:rtl}
+.phone #actions #submit-order{grid-area:1/2;font-size:1.05em!important}
+.phone #tray #actions :is(#undo,#redo){background:linear-gradient(#fff1d7,#f6cc93)!important;border:1px solid #a15822;border-radius:11px;box-shadow:0 2px #995534;font-size:1.8em;line-height:1}
+.phone #undo svg{transform:none}
+.phone #redo{grid-area:1/3}
+#recipe-strip{position:fixed;z-index:5;inset:1.7dvh 2vw auto;height:6.6dvh;border-radius:10px;background:linear-gradient(#ffe2ac,#fff2d6,#ffce8e);border:2px solid #813811;box-shadow:0 0 0 1px #f9c465,0 3px 6px #391421;direction:ltr;display:flex;align-items:center;justify-content:space-around}
+#recipe-strip button,#recipe-strip a{padding:0;display:grid;place-items:center;min-height:42px;min-width:40px;text-decoration:none;font:800 1.65em Heebo;background:none!important}
+#recipe-strip a:before{content:"←";color:#ffedca;background:#80371c;border-radius:50%;width:1.3em;line-height:1.3;text-align:center;box-shadow:0 0 0 2px #e9a755}
+#recipe-strip span{display:flex;gap:1vw;align-items:center;justify-content:center;flex:1;border-left:1px solid #bf864a82;color:#431622}
+#recipe-strip i{font:normal 1.4em Heebo}
+#recipe-strip .done{color:#398126}
+#phone-recipe{width:88%;color:#512317;border:3px double #914a21;border-radius:20px;background:var(--paper);box-shadow:var(--edge);text-align:center}
+#phone-recipe::backdrop{background:#230b24aa}
+#phone-recipe button{min-height:44px}
+#phone-recipe p{white-space:pre-line;line-height:1.9}
+#placement-mark{position:absolute;pointer-events:none;color:white;text-shadow:0 0 5px #b92d56;font:700 28px Arial;translate:-50% -50%}
+#recipe-strip i:is(.biscuit,.cream){background:url(../tools.svg) 83.333% center/700% auto no-repeat;width:7.3vw;height:7.3vw}
+#recipe-strip i.cream{background-position:100% center}
+#recipe-strip:has(span:nth-of-type(4)){font-size:.87em}
+#recipe-strip:has(span:nth-of-type(4)) i{max-width:5.8vw}
+.phone #tray #parts .done{opacity:.93;filter:none}
+.phone #tray #parts .done:after{display:block;content:'✓';position:absolute;right:4%;top:4%;width:1.5em;height:1.5em;border-radius:50%;color:white;background:#689e17;line-height:1.5;text-align:center}

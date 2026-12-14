@@ -1,8 +1,8 @@
 import {ceiling,rafters} from './ceiling.js?v=plaster-1';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
-import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=mobile1';
-import {createBakerPlayer} from './baker-player.js?v=mobile1';
+import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=portrait1';
+import {createBakerPlayer} from './baker-player.js?v=portrait1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -14,9 +14,10 @@ const sun=new T.DirectionalLight(0xffca89,1.85);sun.position.set(-5,10,7);sun.ca
 const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 // Orbit a separate camera so wall limits never change the preferred distance.
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
-const spawn=new T.Vector3(.06,.06,-2.02);
+const portraitPhone=matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:790px)').matches;
+const spawn=portraitPhone?new T.Vector3(.17,.06,4.15):new T.Vector3(.06,.06,-2.02);
 controls.target.copy(spawn).y+=1.54;
-const initialView=innerWidth<innerHeight?new T.Vector3(.18,.94,3.5):new T.Vector3(-1.52,0,2.94);
+const initialView=portraitPhone?new T.Vector3(0,.94,-3.7):innerWidth<innerHeight?new T.Vector3(.18,.94,3.5):new T.Vector3(-1.52,0,2.94);
 orbit.position.copy(controls.target).add(initialView.setLength(3.9));
 controls.enableDamping=true;
 controls.enablePan=false;
@@ -236,6 +237,7 @@ function parchmentGeometry(){
   return paper;
 }
 const shop=(await model).scene;
+if(portraitPhone)document.querySelector('#oven').style.setProperty('--loaded','53%');
 const manifest={assets:shop.children.map(mesh=>mesh.userData.shopAsset)};
 advanceSupportColumns();
 arrangeShop();
@@ -528,6 +530,7 @@ function createShelfDecor(){
 const addCabinetShelfProps=createShelfDecor();
 {const cabinet=(await loader.loadAsync('../blender/phase4/medium/cabinet-game-ready-medium-light.glb?v=vertex-colors-1')).scene;/* The optimized GLB deliberately retains the approved V15 right-wall transforms: cabinet x=3.48,z=.05; side window x=3.78,z=-1.55; board x=3.55,z=2.00. Do not apply a second parent transform. */styleTallCabinet(cabinet);addCabinetShelfProps(cabinet);cabinet.traverse(o=>{if(/^drawer_0[123]_ROOT$/i.test(o.name)){o.userData.closedX=o.position.x;o.userData.open=false;drawers.push(o)}});cabinet.position.x+=cabinetShift;interactive.add(cabinet)}
 const moveClock=new T.Clock();
+if(portraitPhone)document.querySelector('#oven').style.setProperty('--loaded','74%');
 // A single depth-tested sprite follows the current target, including moving parts.
 const markerCanvas=document.createElement('canvas');
 markerCanvas.width=markerCanvas.height=64;
@@ -666,6 +669,7 @@ async function loadBaker(){
     const actor=new T.Group();
     actor.name='Violet player';
     actor.position.copy(spawn);
+    if(portraitPhone)actor.rotation.y=Math.PI;
     baker.scale.setScalar(scale);
     baker.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
     actor.add(baker);
@@ -674,6 +678,7 @@ async function loadBaker(){
     scene.add(actor);
 }
 await loadBaker();
+if(portraitPhone)document.querySelector('#oven').style.setProperty('--loaded','90%');
 const resolution=light?768:1536;
 sun.shadow.mapSize.set(resolution,resolution);
 Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:26});
@@ -758,6 +763,7 @@ function renderFrame(){
       lastShadow=elapsed;
     }
   }
+  if(portraitPhone&&violet.position.distanceToSquared(spawn)<.03)interactionMarker.visible=false;
   renderer.render(scene,camera);
 }
 renderFrame();
