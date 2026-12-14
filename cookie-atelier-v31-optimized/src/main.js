@@ -194,7 +194,20 @@ advanceSupportColumns();
 arrangeShop();
 for(const mesh of shop.children){
   const asset=mesh.userData.shopAsset;
-  const bases=asset.placement_matrices.map(matrix);
+  // One post at the intersection of the two inset support lines.
+  // Drop the side-wall duplicate and its trim, keeping the arch spans intact.
+  const column=supportColumnParts.has(asset.id);
+  const trim=asset.id==='group36-prototype53'||asset.id==='group36-prototype57';
+  const bases=[];
+  for(const placement of asset.placement_matrices){
+    const base=matrix(placement);
+    const {12:x,14:z}=base.elements;
+    if((column||trim)&&x>3.3&&z<-2.3){
+      if(z<-2.7)continue;
+      base.elements[12]-=.37;
+    }
+    bases.push(base);
+  }
   const placements=bases.concat(wallCopies(asset,bases));
   const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material,asset.id,mesh.geometry,placements),placements.length);
   const batch={inst,asset,instances:asset.instances};
