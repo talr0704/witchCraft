@@ -166,10 +166,16 @@ function updateFixtures(dt){
 }
 // The side masonry shares prototypes with the entrance. Select individual
 // side bricks, then turn the arch, trim and glazing inward as one wall.
-// Midpoints between the outer pairs of timber arch feet, before depth scaling.
-const boardCenter=(-2.95-.95)/2;
+// Center the board in the visible opening after the corner post moved inward.
+const boardCenter=(-2.58-.95)/2;
+const boardFit=new T.Matrix4().makeTranslation(cabinetShift,1.5,boardCenter*depth)
+  .multiply(new T.Matrix4().makeScale(1,1.18,1.18))
+  .multiply(new T.Matrix4().makeTranslation(0,-1.42,-2));
 const windowCenter=(1.05+2.95)/2;
-const originalWindowCenter=-1.55;
+// Keep glass and trim at their original distance from the wall.
+const windowFit=new T.Matrix4().makeTranslation(0,1.8,windowCenter)
+  .multiply(new T.Matrix4().makeScale(1,.8,.8))
+  .multiply(new T.Matrix4().makeTranslation(0,-1.85,1.55));
 const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
@@ -216,7 +222,7 @@ for(const mesh of shop.children){
   // Shift the original window only after making the opposite wall copies.
   const part=Number(asset.id.split('prototype')[1]);
   if(asset.group===36&&part>=82&&part<=123){
-    for(const base of bases)base.elements[14]+=windowCenter-originalWindowCenter;
+    for(const base of bases)base.premultiply(windowFit);
   }
   const inst=new T.InstancedMesh(mesh.geometry,townWindowMaterial(mesh.material,asset.id,mesh.geometry,placements),placements.length);
   const batch={inst,asset,instances:asset.instances};
@@ -232,8 +238,7 @@ for(const mesh of shop.children){
       base.premultiply(asset.group>=5&&asset.group<=34?floorFit:footprint);
     }
     if(asset.group===107){
-      base.elements[12]+=cabinetShift;
-      base.elements[14]+=boardCenter*depth-2;
+      base.premultiply(boardFit);
     }
     inst.setMatrixAt(index,base);
     registerCounterDrawer(batch,index,base);
