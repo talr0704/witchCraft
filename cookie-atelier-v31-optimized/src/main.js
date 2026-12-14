@@ -1,3 +1,4 @@
+import {ceiling,rafters} from './ceiling.js';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createNightTown,townWindowMaterial,townReady} from './night-town.js?v=7';
 import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=delivery-2';
@@ -23,7 +24,7 @@ controls.minDistance=3.6;
 controls.maxDistance=4.55;
 controls.zoomSpeed=.65;
 controls.minPolarAngle=T.MathUtils.degToRad(68);
-controls.maxPolarAngle=T.MathUtils.degToRad(104);
+controls.maxPolarAngle=T.MathUtils.degToRad(110);
 controls.rotateSpeed=.55;
 controls.dampingFactor=.12;
 const offset=new T.Vector3(),look=new T.Vector3();
@@ -199,8 +200,7 @@ const opposite=new T.Matrix4().makeRotationY(Math.PI);
 function wallCopies(asset,bases){
   if(asset.group!==36)return [];
   const part=Number(asset.id.split('prototype')[1]);
-  // Mirror only the pitched rafters. Keep the entrance arch off the library wall.
-  if(part>=67&&part<=68)return bases.map(m=>opposite.clone().multiply(m));
+
   if(part>=82&&part<=123){
     return windowCenters.flatMap(center=>bases.map(base=>{
       const copy=opposite.clone().multiply(base);
@@ -237,9 +237,10 @@ for(const mesh of shop.children){
     }
     bases.push(base);
   }
-  const placements=bases.concat(wallCopies(asset,bases));
+  const part=Number(asset.id.split("prototype")[1]);
+  const placements=asset.group===36&&(part===67||part===68)
+    ?rafters(bases,part):bases.concat(wallCopies(asset,bases));
   // Shift the original window only after making the opposite wall copies.
-  const part=Number(asset.id.split('prototype')[1]);
   if(asset.group===36&&part>=82&&part<=123){
     for(const base of bases)base.premultiply(windowFit);
   }
@@ -329,48 +330,18 @@ function closeBakery(){
   }
   shell.add(patch);
 
-  // Close each gable behind the rafters with progressively shorter brick courses.
-  const gable=new T.Shape();
-  gable.moveTo(-4.15,3.48);
-  gable.lineTo(4.15,3.48);
-  gable.lineTo(4.15,3.72);
-  gable.lineTo(0,4.75);
-  gable.lineTo(-4.15,3.72);
-  const backing=new T.ShapeGeometry(gable);
-  const courses=[12,9,5,1];
-  const upperCount=2*courses.reduce((sum,n)=>sum+n,0);
-  const upper=new T.InstancedMesh(brick.geometry,brick.material,upperCount+36);
+  const upper=new T.InstancedMesh(brick.geometry,brick.material,30);
   let index=0;
-  for(const z of [-3,3.23]){
-    const face=new T.Mesh(backing,mortar);
-    face.rotation.y=z>0?Math.PI:0;
-    face.position.z=z+Math.sign(z)*.04;
-    shell.add(face);
-    courses.forEach((size,row)=>{
-      for(let col=0;col<size;col++){
-        transform.makeTranslation((col-(size-1)/2)*.68,3.7+row*.35,z);
-        upper.setMatrixAt(index++,transform);
-      }
-    });
-  }
   // Recessed infill behind the curved window shoulders. The glass is at
   // z=-2.75 and the open-door panorama at -2.92, closer than these bricks.
-  for(let row=0;row<6;row++){
+  for(let row=0;row<5;row++){
     for(let col=0;col<6;col++){
       transform.makeTranslation((col-2.5)*.68+(row%2)*.2,1.95+.35*row,-3.12);
       upper.setMatrixAt(index++,transform);
     }
   }
   shell.add(upper);
-  // Two warm timber slopes meet along the ridge above the arch.
-  const roof=new T.BoxGeometry(Math.hypot(4.24,1.06)+.05,.12,6.7);
-  const oak=new T.MeshStandardMaterial({color:0xb67551,roughness:.87});
-  for(const side of [-1,1]){
-    const slope=new T.Mesh(roof,oak);
-    slope.position.set(side*2.12,4.25,.08);
-    slope.rotation.z=-side*Math.atan(.25);
-    shell.add(slope);
-  }
+  ceiling(shell,span,doorway.material.map);
   fill(-4.09,1.78,.05,.16,3.64,6.4);
   fill(4.09,1.78,.05,.16,3.64,6.4);
 
