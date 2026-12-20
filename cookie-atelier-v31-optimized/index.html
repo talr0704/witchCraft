@@ -29,6 +29,18 @@ canvas{display:block;touch-action:none}
   <div role="status"><strong></strong><p></p><b></b></div>
   <button type="button" aria-label="סגירת ההודעה">×</button>
 </aside>
+<link rel="stylesheet" href="./src/welcome.css">
+<dialog id="welcome" dir="ltr" lang="en" aria-labelledby="welcome-title">
+  <div class="mother"></div>
+  <section>
+    <div aria-live="polite" aria-atomic="true">
+      <strong></strong>
+      <h2 id="welcome-title" tabindex="-1" autofocus></h2>
+      <p></p>
+    </div>
+    <footer><button class="skip">Skip</button><button class="advance"></button></footer>
+  </section>
+</dialog>
 <dialog id="shop-orders" dir="rtl" lang="he" aria-label="ספר ההזמנות">
 <div class="book-spread">
   <img class="book-photo" id="shop-order-portrait" alt="">
@@ -72,6 +84,7 @@ try {
   requestAnimationFrame(() => {
     screen.remove();
     dispatchEvent(new Event('shop-ready'));
+    import('./src/welcome.js').catch(console.error);
   });
 } catch (error) {
   oven.hidden=true;
