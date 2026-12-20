@@ -1,14 +1,101 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cookie Atelier</title>
-<style>body{background:#fff2df;color:#71123e;text-align:center;padding:15vh 1em}a{color:inherit}</style>
-<a href="./cookie-atelier-v31-optimized/">Play Cookie Atelier</a>
-<script>
-  const game = new URL(document.querySelector('a').href);
-  game.search = location.search;
-  game.hash = location.hash;
-  location.replace(game.href);
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base href="./cookie-atelier-v31-optimized/"><title>Cookie Atelier V31 Optimized</title><link rel="stylesheet" href="./src/order-book.css?v=book-trim-1"><style>
+body{margin:0;background:#343047;font:14px Heebo,system-ui,sans-serif;color:#572d43}
+canvas{display:block;touch-action:none}
+[hidden]{display:none!important}
+#atelier-startup{position:fixed;inset:0;z-index:2147483647;background:black;color:#efd8b0;display:grid;place-content:center;text-align:center}
+#atelier-startup iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#violet-controls{position:fixed;z-index:2;inset:auto max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) auto;display:grid;gap:8px;justify-items:end;pointer-events:none}
+#violet-actions{display:flex;gap:6px;align-items:center}
+#violet-controls button,#violet-controls select{pointer-events:auto;font:700 14px Heebo,system-ui,sans-serif;color:#fae5c1;background:#64394cea;border:1px solid #d6a577;border-radius:16px;padding:6px 11px;touch-action:none}
+#violet-controls button:focus-visible,#violet-controls select:focus-visible{outline:2px solid #ffe2a7;outline-offset:3px}
+#violet-shortcut{margin-inline-start:.45em;font-weight:400;opacity:.82}
+</style><link rel="stylesheet" href="./src/messages.css?v=2">
+<link rel="stylesheet" href="./src/mobile.css?v=portrait1">
+<div id="atelier-startup" dir="rtl" role="status">
+  <iframe title="החנות נפתחת…" sandbox="allow-scripts" src="./loading.html?v=4"></iframe>
+  <section id="oven" hidden><div><i></i></div>מחממים את התנור…</section>
+  <div hidden>טעינת המשחק נכשלה. <button onclick="location.reload()">נסי שוב</button></div>
+</div>
+<section id="violet-controls" dir="rtl" lang="he" aria-label="שליטה בוויולט" hidden>
+<button id="walk-stick" aria-label="גררי כדי ללכת"><span></span></button>
+<button id="mobile-book" aria-haspopup="dialog">ספר ההזמנות</button>
+<div id="violet-actions"><select id="violet-drawer" aria-label="בחירת מגירה" hidden>
+<option value="0">מגירה תחתונה</option><option value="1">מגירה אמצעית</option><option value="2">מגירה עליונה</option>
+</select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><kbd id="violet-shortcut" aria-hidden="true">רווח</kbd></button></div>
+</section>
+<link rel="stylesheet" href="./src/delivery.css">
+<aside id="delivery-message" hidden dir="rtl" lang="he">
+  <img alt="" width="76" height="94">
+  <div role="status"><strong></strong><p></p><b></b></div>
+  <button type="button" aria-label="סגירת ההודעה">×</button>
+</aside>
+<link rel="stylesheet" href="./src/welcome.css">
+<dialog id="welcome" dir="ltr" lang="en" aria-labelledby="welcome-title">
+  <div class="mother"></div>
+  <section>
+    <div aria-live="polite" aria-atomic="true">
+      <strong></strong>
+      <h2 id="welcome-title" tabindex="-1" autofocus></h2>
+      <p></p>
+    </div>
+    <footer><button class="skip">Skip</button><button class="advance"></button></footer>
+  </section>
+</dialog>
+<dialog id="shop-orders" dir="rtl" lang="he" aria-label="ספר ההזמנות">
+<div class="book-spread">
+  <img class="book-photo" id="shop-order-portrait" alt="">
+  <span class="book-clip" aria-hidden="true"></span>
+  <div class="book-left">
+    <nav class="book-pages" aria-label="דפדוף בהזמנות">
+      <button id="previous-order" aria-label="הזמנה קודמת"><span aria-hidden="true"></span></button>
+      <output id="shop-page-number" aria-live="polite" dir="ltr"></output>
+      <button id="next-order" aria-label="הזמנה הבאה"><span aria-hidden="true"></span></button>
+    </nav>
+  </div>
+  <article class="book-copy" aria-labelledby="shop-customer">
+    <h2 id="shop-customer"></h2>
+    <h3 id="shop-house"></h3>
+    <blockquote id="shop-order-note"></blockquote>
+    <p id="shop-description"></p>
+    <p class="book-label">להשלמת ההזמנה בסדנה</p>
+    <ul id="shop-requirements"></ul>
+    <p id="shop-order-feedback" hidden>הבית נמסר בהצלחה. המטבעות נוספו לקופה.</p>
+    <div id="prize"></div>
+    <a id="build-shop-order" hidden></a>
+  </article>
+</div>
+  <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
+</dialog>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
+const entry = new URL(location.href);
+if(entry.searchParams.has('tutorial') || entry.pathname.endsWith('/index.html')){
+  entry.searchParams.delete('tutorial');
+  entry.pathname = entry.pathname.replace(/index[.]html$/, '');
+  history.replaceState(history.state, '', entry);
+}
+const phone=matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:790px)');
+const oven=document.querySelector('#oven');
+if(phone.matches)oven.hidden=false;
+const screen = document.querySelector('#atelier-startup');
+try {
+  const minWalkMs = 2500;
+  await Promise.all([
+    import('./src/main.js?v=portrait-1'),
+    new Promise(resolve => setTimeout(resolve, minWalkMs)),
+  ]);
+  if(phone.matches){
+    oven.style.setProperty('--loaded','100%');
+    await new Promise(resolve=>setTimeout(resolve,240));
+  }
+  requestAnimationFrame(() => {
+    screen.remove();
+    dispatchEvent(new Event('shop-ready'));
+    import('./src/welcome.js?v=3').catch(console.error);
+  });
+} catch (error) {
+  oven.hidden=true;
+  console.error('Game startup failed', error);
+  screen.querySelector('iframe').remove();
+  screen.querySelector('div').hidden = false;
+}
 </script>
-</html>

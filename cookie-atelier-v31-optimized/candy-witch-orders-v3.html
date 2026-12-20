@@ -41,7 +41,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 <link rel="stylesheet" href="./src/phone-workshop.css" media="(pointer:coarse) and (max-width:790px) and (orientation:portrait)">
 <div id="studio"></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-  <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="./" hidden>חזרה למאפייה</a></div>
+  <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="../" hidden>חזרה למאפייה</a></div>
 <header><h1>בתי הממתקים של המכשפות</h1><p id="hint" role="status">טוען את הדגמים…</p>
 <nav id="models" aria-label="בחירת מבנה" hidden>
   <button data-model="cottage" aria-pressed="false">בית עוגיות</button>
@@ -103,7 +103,7 @@ const shopOrder=params.get('from')==='shop'&&(
 );
 const orderId=order=>order.id??order.model;
 if(shopOrder&&readDelivered().has(orderId(shopOrder))){
-  location.replace('./');
+  location.replace('../');
 }else try {
 const T = await import('three');
 const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
@@ -1846,7 +1846,7 @@ function deliver(order,offer){
   }
   if(shopOrder){
     submitOrder.disabled=true;
-    location.replace('./?delivery='+orderId(order));
+    location.replace('../?delivery='+orderId(order));
     return;
   }
   activeOrder=null;

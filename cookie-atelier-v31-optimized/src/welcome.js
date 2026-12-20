@@ -1,12 +1,10 @@
 import {openBook} from './shop-orders.js?v=portrait1';
-import {receipts} from './order-progress.js?v=2';
 
 const steps = [
   ['Welcome, sweetie!', 'Let’s bake cookie houses for the witches in town. Each one has a dream home in mind!'],
   ['Who’s first?', 'Pick a witch in the order book. Read her wish, then accept the order to enter the workshop.'],
   ['The finishing touch', 'Build the house, drag cookies onto the roof and pipe the icing. Deliver it to earn coins!']
 ];
-const key = 'atelier-welcome-v1';
 const dialog = document.querySelector('#welcome');
 const advance = dialog.querySelector('.advance');
 const back = dialog.querySelector('.back');
@@ -24,7 +22,6 @@ function render(){
 }
 
 function finish(){
-  try { localStorage.setItem(key,'1'); } catch { /* Storage disabled */ }
   dialog.close();
 }
 
@@ -41,11 +38,11 @@ dialog.querySelector('.skip').onclick = finish;
 dialog.oncancel = finish;
 dialog.onkeydown = event => event.stopPropagation();
 
-let seen = false;
-try { seen = !!localStorage.getItem(key); } catch { /* Storage disabled */ }
-const params = new URLSearchParams(location.search);
-const replay = params.get('tutorial') === '1';
-if(!params.has('delivery') && (replay || (!seen && !receipts().size)) && !document.querySelector('dialog[open]')){
+const workshop = new URL('./candy-witch-orders-v3.html', document.baseURI);
+const source = document.referrer && new URL(document.referrer);
+const returning = source && source.origin === workshop.origin && source.pathname === workshop.pathname;
+const historyVisit = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+if(!returning && !historyVisit && !new URLSearchParams(location.search).has('delivery') && !document.querySelector('dialog[open]')){
   render();
   dialog.showModal();
 }
