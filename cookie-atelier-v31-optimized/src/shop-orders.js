@@ -82,9 +82,11 @@ if(returned){
   const receipt=receipts().get(returned);
   const order=shopCatalog.find(o=>o.id===returned)||(returned===firstOrder.model?firstOrder:null);
   if(order&&receipt){
-    const image=message.querySelector("img");
-    image.hidden=!order.portrait;
-    if(order.portrait)image.src="./order-art/"+order.portrait+".webp";
+    const image=message.querySelector('.customer');
+    const portraits=['botanical','carnival','doll','fire','frost','glamour','grandma','spider','swamp','toy'];
+    const cell=portraits.indexOf(order.portrait);
+    image.hidden=cell<0;
+    if(cell>=0)image.style.backgroundPosition=(cell%5)*25+'% '+Math.floor(cell/5)*100+'%';
     message.addEventListener("animationend",()=>message.hidden=true,{once:true});
     addEventListener('shop-ready',()=>{
       returnUrl.searchParams.delete('delivery');

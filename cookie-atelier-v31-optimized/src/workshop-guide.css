@@ -1,0 +1,25 @@
+@font-face{font-family:'Berkshire Swash';src:url('../order-art/fonts/berkshire-swash.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Nunito';src:url('../order-art/fonts/nunito.woff2') format('woff2');font-weight:400 800;font-style:normal;font-display:swap}
+#studio #welcome{
+  position:absolute;inset:0 auto auto 50%;transform:translateX(-50%);
+  width:min(490px,100%);--pose:0%;text-align:left;box-sizing:border-box;
+}
+#studio #welcome[hidden]{display:none}
+#studio #welcome h2{margin-right:56px}
+#studio #welcome .skip{font:400 14px Nunito,sans-serif;background:#9b184f;color:white;border-radius:18px;padding:4px 14px}
+.learning header{visibility:hidden}
+@media(min-width:761px) and (max-width:1100px){
+  #studio #welcome{left:auto;right:0;transform:none;width:min(490px,100% - 145px)}
+}
+@media(max-width:760px){
+  #studio #welcome{top:74px}
+}
+.phone #studio #welcome{top:8dvh}
+@media(max-width:499px),(max-height:520px){
+  #studio #welcome h2{margin-right:0;font-size:17px}
+  #studio #welcome strong{display:none}
+  #studio #welcome p{font-size:13px}
+  #studio #welcome section{padding:10px 12px 8px 12px;margin-top:14px}
+  #studio #welcome section>div{padding-right:70px}
+  #studio #welcome .mother{width:72px;height:86px;top:2px;right:12px;bottom:auto;border-radius:0 0 45% 45%}
+}

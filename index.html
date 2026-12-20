@@ -23,12 +23,12 @@ canvas{display:block;touch-action:none}
 <option value="0">מגירה תחתונה</option><option value="1">מגירה אמצעית</option><option value="2">מגירה עליונה</option>
 </select><button type="button" id="violet-interact" aria-keyshortcuts="Space" hidden><span id="violet-action-label"></span><kbd id="violet-shortcut" aria-hidden="true">רווח</kbd></button></div>
 </section>
-<link rel="stylesheet" href="./src/delivery.css?v=fade1">
+<link rel="stylesheet" href="./src/delivery.css?v=feedback2">
 <aside id="delivery-message" hidden dir="rtl" lang="he">
-  <img alt="" width="76" height="94">
+  <span class="customer" aria-hidden="true"></span>
   <div role="status"><strong></strong><p></p><b></b></div>
 </aside>
-<link rel="stylesheet" href="./src/welcome.css?v=fade1">
+<link rel="stylesheet" href="./src/welcome.css?v=feedback2">
 <aside hidden id="welcome" dir="ltr" lang="en" aria-labelledby="welcome-title">
   <div class="mother"></div>
   <section>
@@ -67,6 +67,22 @@ canvas{display:block;touch-action:none}
   <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
 </dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
+import {saveKey,workshopGuideKey} from './src/order-progress.js?v=guide';
+function resetForTesting(){
+  if(location.hash!=='#reset')return;
+  history.replaceState(history.state,'',location.pathname+location.search);
+  if(!confirm('לאפס את ההזמנות, המטבעות והדרכת הסדנה בדפדפן הזה?'))return;
+  try{
+    localStorage.removeItem(saveKey);
+    localStorage.removeItem(workshopGuideKey);
+  }catch{
+    alert('האיפוס נכשל. יש לאפשר אחסון מקומי בדפדפן.');
+    return;
+  }
+  location.replace(location.pathname);
+}
+addEventListener('hashchange',resetForTesting);
+resetForTesting();
 const entry = new URL(location.href);
 if(entry.searchParams.has('tutorial') || entry.pathname.endsWith('/index.html')){
   entry.searchParams.delete('tutorial');
@@ -80,7 +96,7 @@ const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=fade1'),
+    import('./src/main.js?v=feedback2'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
   if(phone.matches){

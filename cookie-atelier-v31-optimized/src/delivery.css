@@ -1,16 +1,16 @@
 #delivery-message:not([hidden]){
   position:fixed;z-index:5;top:max(30px,env(safe-area-inset-top));right:12px;
   width:min(476px,calc(100vw - 24px));box-sizing:border-box;margin:0;
-  padding:14px 130px 14px 18px;min-height:126px;pointer-events:none;
+  padding:14px 136px 14px 18px;min-height:126px;pointer-events:none;
   font:400 15px/1.32 Heebo,sans-serif;color:#512036;
-  animation:delivery-fade 400ms ease-in-out 1500ms forwards;
+  animation:delivery-fade 400ms ease-in-out 3000ms forwards;
 }
-#delivery-message img{
-  position:absolute;right:6px;bottom:5px;width:110px;height:calc(100% + 10px);
-  max-height:160px;object-fit:cover;object-position:50% 28%;
-  border-radius:55px 55px 20px 22px;box-shadow:0 0 0 2px #e6b37e;
+#delivery-message .customer{
+  position:absolute;right:3px;bottom:5px;width:128px;aspect-ratio:1;
+  background:url(../order-art/customers.png) no-repeat 0 0 / 500% 200%;
+  filter:drop-shadow(0 2px 2px #52152944);
 }
-#delivery-message:has(img[hidden]){padding-right:18px}
+#delivery-message:not([hidden]):has(.customer[hidden]){padding-right:18px}
 #delivery-message strong{font:700 20px/1.2 'Frank Ruhl Libre',serif;color:#811347}
 #delivery-message p{margin:4px 0 7px;text-wrap:pretty}
 #delivery-message b{display:inline-block;color:#773b17;background:#ffde92;border-radius:14px;padding:2px 10px;font-size:14px}
@@ -18,8 +18,8 @@
 @media(max-width:499px){
   #delivery-message:not([hidden]){
     right:8px;top:max(18px,env(safe-area-inset-top));width:calc(100vw - 16px);
-    padding:12px calc(21vw + 18px) 12px 14px;min-height:114px;
+    padding:12px calc(25vw + 14px) 12px 14px;min-height:114px;
   }
-  #delivery-message img{width:21vw;height:26vw;top:-10px;border-radius:50%}
+  #delivery-message .customer{width:25vw;top:-10px;bottom:auto}
   #delivery-message strong{font-size:18px}
 }

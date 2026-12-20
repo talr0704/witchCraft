@@ -1,3 +1,4 @@
+export const workshopGuideKey='witch-workshop-guide-v1';
 export const coinText=n=>n===1?'מטבע אחד':n+' מטבעות';
 export const saveKey='witch-candy-orders-v1';
 

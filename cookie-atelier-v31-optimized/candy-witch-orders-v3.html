@@ -39,7 +39,20 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 <link rel="stylesheet" href="./workshop.css?v=mobile2">
 <script type="module" src="./src/workshop-art.js?v=2"></script>
 <link rel="stylesheet" href="./src/phone-workshop.css" media="(pointer:coarse) and (max-width:790px) and (orientation:portrait)">
-<div id="studio"></div>
+<link rel="stylesheet" href="./src/welcome.css?v=feedback2">
+<link rel="stylesheet" href="./src/workshop-guide.css">
+<div id="studio">
+  <aside hidden id="welcome" dir="ltr" lang="en" aria-labelledby="workshop-title">
+    <div class="mother"></div>
+    <section>
+      <div><strong>✦ Mom</strong>
+        <h2 id="workshop-title">Let’s build, sweetie!</h2>
+        <p>Drag each part to its glowing spot. Use the cookie and icing tabs to decorate. Check the order list before you deliver!</p>
+      </div>
+      <footer><button type="button" class="skip">Got it</button></footer>
+    </section>
+  </aside>
+</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
   <div id="order-bar"><button id="open-orders">לוח הזמנות מהמכשפות</button><span id="order-balance"></span><a id="return-shop" href="../" hidden>חזרה למאפייה</a></div>
 <header><h1>בתי הממתקים של המכשפות</h1><p id="hint" role="status">טוען את הדגמים…</p>
@@ -93,7 +106,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 </dialog>
 <script type="module">
 import {shopCatalog} from './src/shop-catalog.js';
-import {coinText,firstOrder,readDelivered,recordDelivery,quote,balanceFor,review} from './src/order-progress.js?v=2';
+import {workshopGuideKey,coinText,firstOrder,readDelivered,recordDelivery,quote,balanceFor,review} from './src/order-progress.js?v=guide';
 
 const params=new URLSearchParams(location.search);
 const requestedOrder=params.get('order');
@@ -2007,6 +2020,7 @@ function placeAt(x,y) {
     } else {
       const id=selected;
       placed.add(id);
+      hideWorkshopGuide();
       parts.get(id).group.visible=true;
       if(phoneGame)undone.length=0;
       history.push({kind:'part',id});
@@ -2413,10 +2427,25 @@ orderButton.hidden=shopOrder;
 document.getElementById('return-shop').hidden=!shopOrder;
 refresh();
 resize();
+const workshopGuide=document.getElementById('welcome');
+function hideWorkshopGuide(){
+  workshopGuide.hidden=true;
+  document.body.classList.remove('learning');
+}
+function showWorkshopGuide(){
+  try{
+    if(localStorage.getItem(workshopGuideKey))return;
+    localStorage.setItem(workshopGuideKey,'1');
+  }catch{ /* Local storage may be disabled. */ }
+  workshopGuide.querySelector('.skip').onclick=hideWorkshopGuide;
+  workshopGuide.hidden=false;
+  document.body.classList.add('learning');
+}
 reset();
 if(shopOrder){
   activeOrder=shopOrder;
   renderOrder();
+  showWorkshopGuide();
 }else{
 
   openOrderBoard();
