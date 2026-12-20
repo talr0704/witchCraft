@@ -13,7 +13,7 @@
   transform:scaleX(-1);filter:drop-shadow(0 3px 4px #30061e77);
   pointer-events:none;
 }
-#welcome section{
+#welcome section, #delivery-message{
   position:relative;flex:1;margin:30px 12px 14px;padding:10px 132px 11px 16px;
   border:2px solid #753149;border-radius:28px;
   background:linear-gradient(#fffaf0,#ffedd6);

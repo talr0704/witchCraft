@@ -77,24 +77,23 @@ addEventListener('storage',event=>{
 
 refreshBook();
 const message=document.querySelector('#delivery-message');
-message.querySelector('button').onclick=()=>message.hidden=true;
 book.addEventListener('close',()=>message.hidden=true);
 if(returned){
   const receipt=receipts().get(returned);
   const order=shopCatalog.find(o=>o.id===returned)||(returned===firstOrder.model?firstOrder:null);
   if(order&&receipt){
+    const image=message.querySelector("img");
+    image.hidden=!order.portrait;
+    if(order.portrait)image.src="./order-art/"+order.portrait+".webp";
+    message.addEventListener("animationend",()=>message.hidden=true,{once:true});
     addEventListener('shop-ready',()=>{
       returnUrl.searchParams.delete('delivery');
       history.replaceState(history.state,'',returnUrl);
-      const image=message.querySelector('img');
-      image.hidden=!order.portrait;
-      if(order.portrait)image.src='./order-art/'+order.portrait+'.webp';
       message.querySelector('strong').textContent=order.witch;
       message.querySelector('p').textContent=review(order,receipt);
       message.querySelector('b').textContent='קיבלת '+coinText(receipt.coins??order.reward);
       message.hidden=false;
       celebrationPending=!receipt.partial;
-      requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(()=>message.hidden=true,12000)));
     },{once:true});
   }
 }
