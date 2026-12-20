@@ -1,3 +1,4 @@
+import {guidedEntry,startGuide,updateGuide} from './welcome.js?v=walk1';
 import {ceiling,rafters} from './ceiling.js?v=plaster-1';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
@@ -15,9 +16,9 @@ const camera=new T.PerspectiveCamera(46,innerWidth/innerHeight,.035,30);
 // Orbit a separate camera so wall limits never change the preferred distance.
 const orbit=camera.clone(),controls=new OrbitControls(orbit,renderer.domElement);
 const portraitPhone=matchMedia('(pointer:coarse) and (orientation:portrait) and (max-width:790px)').matches;
-const spawn=portraitPhone?new T.Vector3(.17,.06,4.15):new T.Vector3(.06,.06,-2.02);
+const spawn=guidedEntry?new T.Vector3(-.53,.06,.35):portraitPhone?new T.Vector3(.17,.06,4.15):new T.Vector3(.06,.06,-2.02);
 controls.target.copy(spawn).y+=1.54;
-const initialView=portraitPhone?new T.Vector3(0,.94,-3.7):innerWidth<innerHeight?new T.Vector3(.18,.94,3.5):new T.Vector3(-1.52,0,2.94);
+const initialView=guidedEntry?new T.Vector3(0,1.42,-3.6):portraitPhone?new T.Vector3(0,.94,-3.7):innerWidth<innerHeight?new T.Vector3(.18,.94,3.5):new T.Vector3(-1.52,0,2.94);
 orbit.position.copy(controls.target).add(initialView.setLength(3.9));
 controls.enableDamping=true;
 controls.enablePan=false;
@@ -669,7 +670,7 @@ async function loadBaker(){
     const actor=new T.Group();
     actor.name='Violet player';
     actor.position.copy(spawn);
-    if(portraitPhone)actor.rotation.y=Math.PI;
+    if(portraitPhone&&!guidedEntry)actor.rotation.y=Math.PI;
     baker.scale.setScalar(scale);
     baker.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
     actor.add(baker);
@@ -734,6 +735,7 @@ const candleLight=new T.PointLight(0xffab46,0,.68);
 scene.add(candleLight);
 let animateBrew;
 window.addEventListener("shop-ready",()=>{
+  if(guidedEntry)startGuide();
   import("./potions.js?v=4").then(({decorate})=>{
     animateBrew=decorate(scene,-2.12+counterForwardShift,candleLight);
   }).catch(error=>console.warn("Counter decorations unavailable",error));
@@ -753,6 +755,7 @@ function renderFrame(){
   updateFixtures(dt);
   updateDoor(dt);
   updateCamera(dt);
+  updateGuide(violet.position,targetsById.get("book"),camera);
   updateDrawers(dt);
   if(light){
     if(orderDialog.open)return;
@@ -763,7 +766,7 @@ function renderFrame(){
       lastShadow=elapsed;
     }
   }
-  if(portraitPhone&&violet.position.distanceToSquared(spawn)<.03)interactionMarker.visible=false;
+  if(portraitPhone&&!guidedEntry&&violet.position.distanceToSquared(spawn)<.03)interactionMarker.visible=false;
   renderer.render(scene,camera);
 }
 renderFrame();
