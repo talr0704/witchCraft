@@ -15,3 +15,5 @@ Run `python3 -m http.server 8000` from the repository root and open http://local
 - `blender/` and `optimized-assets/characters/` supply models at runtime.
 - `cookie-atelier-v31-optimized/pack-shop.py` uses the manifests in `optimized-assets/` to build the shop models. Check manifest references before moving or removing source assets.
 - `legacy-v15.html` and the top-level `src/` preserve the original V15 scene.
+
+To replay the introduction on a returning browser, open [the tutorial](https://talr0704.github.io/witchCraft/?tutorial=1). Saved orders are preserved.

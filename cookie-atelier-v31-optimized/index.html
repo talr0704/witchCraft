@@ -84,7 +84,7 @@ try {
   requestAnimationFrame(() => {
     screen.remove();
     dispatchEvent(new Event('shop-ready'));
-    import('./src/welcome.js').catch(console.error);
+    import('./src/welcome.js?v=2').catch(console.error);
   });
 } catch (error) {
   oven.hidden=true;

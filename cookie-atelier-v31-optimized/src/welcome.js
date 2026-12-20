@@ -43,7 +43,9 @@ dialog.onkeydown = event => event.stopPropagation();
 
 let seen = false;
 try { seen = !!localStorage.getItem(key); } catch { /* Storage disabled */ }
-if(!seen && !location.search.includes('delivery=') && !receipts().size && !document.querySelector('dialog[open]')){
+const params = new URLSearchParams(location.search);
+const replay = params.get('tutorial') === '1';
+if(!params.has('delivery') && (replay || (!seen && !receipts().size)) && !document.querySelector('dialog[open]')){
   render();
   dialog.showModal();
 }
