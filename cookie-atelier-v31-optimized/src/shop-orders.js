@@ -1,4 +1,4 @@
-import {coinText,firstOrder,receipts,review,saveKey} from './order-progress.js?v=2';
+import {coinText,firstOrder,receipts,review,saveKey} from './order-progress.js?v=styles';
 import {shopCatalog,shopRequirements} from './shop-catalog.js';
 
 const book=document.querySelector('#shop-orders');
@@ -40,7 +40,7 @@ function refreshBook(){
     feedback.textContent=(receipt.partial?'נמסר חלקית':'נמסר בהצלחה')+' · '+coinText(receipt.coins??order.reward);
   }
   build.hidden=complete;
-  build.href='./candy-witch-orders-v3.html?workshop=11&from=shop&order='+order.id;
+  build.href='./candy-witch-orders-v3.html?workshop=12&from=shop&order='+order.id;
   if(matchMedia('(pointer:coarse) and (max-width:790px) and (orientation:portrait)').matches){
     document.querySelector('#prize').textContent=coinText(order.reward);
     build.textContent='קבלת הזמנה';
@@ -95,7 +95,7 @@ if(returned){
       message.querySelector('p').textContent=review(order,receipt);
       message.querySelector('b').textContent='קיבלת '+coinText(receipt.coins??order.reward);
       message.hidden=false;
-      celebrationPending=!receipt.partial;
+      celebrationPending=!receipt.partial&&!receipt.wish;
     },{once:true});
   }
 }

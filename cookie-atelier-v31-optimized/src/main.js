@@ -2,7 +2,7 @@ import {guidedEntry,startGuide,updateGuide} from './welcome.js?v=walk1';
 import {ceiling,rafters} from './ceiling.js?v=plaster-1';
 import {span,depth,cabinetShift,tableShift,displayX,displayZ,windowCenters} from './layout.js?v=3';
 import {createDoorMist,windowMaterial,mist,advanceMist} from './night-town.js?v=mist';
-import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=feedback2';
+import {openBook,consumeDeliveryCelebration} from './shop-orders.js?v=styles';
 import {createBakerPlayer} from './baker-player.js?v=portrait1';
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';

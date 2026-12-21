@@ -36,6 +36,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 .order-card h3{font-size:.94rem;margin:0 0 5px}
 .order-card p{margin:0 0 7px}
 </style>
+<link rel="stylesheet" href="./src/customization/tray.css">
 <link rel="stylesheet" href="./workshop.css?v=mobile2">
 <script type="module" src="./src/workshop-art.js?v=2"></script>
 <link rel="stylesheet" href="./src/phone-workshop.css" media="(pointer:coarse) and (max-width:790px) and (orientation:portrait)">
@@ -47,7 +48,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
     <section>
       <div><strong>✦ Mom</strong>
         <h2 id="workshop-title">Let’s build, sweetie!</h2>
-        <p>Drag each part to its glowing spot. Use the cookie and icing tabs to decorate. Check the order list before you deliver!</p>
+        <p>Place the pieces, then choose the styles your witch asks for to earn more coins. Finish with cookies and icing!</p>
       </div>
       <footer><button type="button" class="skip">Got it</button></footer>
     </section>
@@ -106,7 +107,7 @@ h1{font-size:1.3rem;margin:0 0 4px}p{font-size:.88rem;margin:0 0 10px}button{fon
 </dialog>
 <script type="module">
 import {shopCatalog} from './src/shop-catalog.js';
-import {workshopGuideKey,coinText,firstOrder,readDelivered,recordDelivery,quote,balanceFor,review} from './src/order-progress.js?v=guide';
+import {workshopGuideKey,coinText,firstOrder,readDelivered,recordDelivery,quote,balanceFor,review} from './src/order-progress.js?v=styles';
 
 const params=new URLSearchParams(location.search);
 const requestedOrder=params.get('order');
@@ -1563,6 +1564,39 @@ for(const entry of modelBuilders){
 }
 let currentModel=models.get(shopOrder?.model??'marshmallow');
 ({house,parts,roofs}=currentModel);
+const choices=shopOrder?(await import('./src/customization/atelier.js')).install(shopOrder,currentModel):new Map();
+const previews=shopOrder?(await import('./src/phone-parts.js')).makePreviews(renderer):null;
+let editing=null;
+function choiceCards(id,choice,review=false){
+  for(const n of review?[choice.value]:choice.options){
+    const card=document.createElement('button');
+    card.type='button';
+    const label=choice.names[n];
+    card.setAttribute('aria-label',review?'החלפה · '+label:label);
+    card.append(previews(id+'-'+n,()=>choice.model(n)));
+    if(review){
+      card.onclick=()=>{editing=id;notice='';refresh()};
+    }else{
+      card.dataset.part=id;
+      card.dataset.variant=n;
+      card.setAttribute('aria-pressed',String(n===choice.value));
+    }
+    ui.parts.append(card);
+  }
+}
+function pick(card){
+  if(card.dataset.variant==null)return choose(card.dataset.part);
+  const id=card.dataset.part;
+  choices.get(id).show(Number(card.dataset.variant));
+  notice='';
+  if(editing){
+    editing=null;
+    refresh();
+  }else{
+    for(const item of ui.parts.children)item.setAttribute('aria-pressed',String(item===card));
+    setGhost();
+  }
+}
 house.visible=true;
 
 const cookies = {
@@ -1825,7 +1859,7 @@ submitOrder.onclick=()=>{
   if(!activeOrder)return;
   if(models.get(activeOrder.model)!==currentModel)return goToOrder();
   const order=activeOrder;
-  const offer=quote(order,requirements(order,currentModel));
+  const offer=quote(order,requirements(order,currentModel),choices,placed);
   if(!offer){
     notice='הניחי קודם את בסיס הבית כדי להגיש את ההזמנה.';
     refresh();
@@ -1887,16 +1921,18 @@ function setGhost() {
   if(tab!=='build' || finished || reference || !selected) return;
   const part=parts.get(selected);
   if(placed.has(selected) || !available(part)) return;
+  const choice=choices.get(selected);
+  if(choice)choice.show(choice.value??choice.options[0]);
   ghost=part.group.clone(true);
   ghost.visible=true;
   ghost.traverse(child=>{
     if(!child.isMesh) return;
-    child.material=ghostMat;
+    if(!choice)child.material=ghostMat;
     child.castShadow=false;
     child.receiveShadow=false;
   });
   house.add(ghost);
-  if(phone)ghost.userData.phoneCenter=new T.Box3().setFromObject(ghost).getCenter(new T.Vector3());
+  if(phone)ghost.userData.phoneCenter=new T.Box3().setFromObject(choice?ghost.children[0]:ghost).getCenter(new T.Vector3());
   scene.updateMatrixWorld(true);
 }
 function selectNextPart() {
@@ -1904,6 +1940,7 @@ function selectNextPart() {
 }
 function setTab(nextTab) {
   if (stroke) endStroke();
+  editing=null;
   tab=nextTab;
   notice='';
   if(tab==='build') selectNextPart();
@@ -1944,13 +1981,21 @@ function refresh() {
     element.disabled=element.dataset.tab!=='build'&&!visibleRoofs().length;
   }
   ui.parts.replaceChildren();
-  if (tab==='build') {
+  const active=tab==='build'&&choices.get(editing??selected);
+  const reviewParts=tab==='build'&&!selected&&!editing&&choices.size;
+  ui.parts.classList.toggle('samples',Boolean(active||reviewParts));
+  if(active){
+    choiceCards(editing??selected,active);
+  }else if(reviewParts){
+    for(const [id,choice] of choices)choiceCards(id,choice,true);
+  }else if (tab==='build') {
     for(const [id,part] of parts) {
+      if(choices.has(id))continue;
       if(placed.has(id)||!available(part)) continue;
       ui.parts.append(button(part.label,id));
     }
     if(phone){
-      const completed=[...placed].reverse();
+      const completed=[...placed].reverse().filter(id=>!choices.has(id));
       for(const [i,id] of completed.entries()){
         const card=button(parts.get(id).label,id,true);
         ui.parts.insertBefore(card,i===0?ui.parts.children[2]??null:null);
@@ -1974,6 +2019,8 @@ function refresh() {
     if(tab==='icing')hint='גררי על הגג לזילוף. גררי ברקע לסיבוב.';
   }
   if(phone&&tab==='build'&&selected)hint='הקישו על האזור הוורוד';
+  if(active)hint='ביקשתי '+active.wish+' · '+(editing?'בחרי להחלפה':'געי בחלק לאישור');
+  else if(reviewParts)hint='להחלפה, לחצי על חלק במגש';
   ui.hint.textContent=notice||hint;
   if(phone){
     const current=ui.parts.querySelector('[aria-pressed=true]');
@@ -2011,11 +2058,19 @@ function mountRoofObject(item,x,z,yaw,height) {
   item.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),normal);
   item.rotateY(yaw);
 }
+function nearSample(x,y){
+  if(!choices.has(selected))return false;
+  const rect=canvas.getBoundingClientRect();
+  return ghost.children.some(child=>{
+    const center=new T.Box3().setFromObject(child).getCenter(new T.Vector3()).project(camera);
+    return Math.hypot(x-rect.left-(center.x+1)*rect.width/2,y-rect.top-(1-center.y)*rect.height/2)<30;
+  });
+}
 function placeAt(x,y) {
   if(finished||reference||!selected||document.elementFromPoint(x,y)!==canvas) return;
   notice='';
   if(tab==='build') {
-    if(!ghost||!cast(x,y,[ghost])) {
+    if(!ghost||(!cast(x,y,[ghost])&&!nearSample(x,y))) {
       notice='הניחי את החלק על האזור הבהיר המסומן. אפשר לסובב את הבית כדי להגיע אליו.';
     } else {
       const id=selected;
@@ -2255,18 +2310,19 @@ function choose(id) {
 ui.parts.addEventListener('click',event=>{
   const id=event.target.dataset.part;
   if(id && event.detail===0) {
-    choose(id);
+    pick(event.target);
     refresh();
   }
 });
 ui.parts.addEventListener('pointerdown',event=>{
   const id=event.target.dataset.part;
   if(!id||!event.isPrimary||event.button!==0) return;
+  if(editing){pick(event.target);return}
   const touch=event.pointerType==='touch';
   paletteDrag={pointer:event.pointerId,startX:event.clientX,startY:event.clientY,
     touch,id,scroll:ui.parts.scrollTop,dragging:!touch};
   event.target.setPointerCapture(event.pointerId);
-  if(!touch)choose(id);
+  if(!touch)pick(event.target);
 });
 ui.parts.addEventListener('pointermove',event=>{
   if(paletteDrag?.pointer!==event.pointerId)return;
@@ -2279,13 +2335,13 @@ ui.parts.addEventListener('pointermove',event=>{
       return;
     }
     paletteDrag.dragging=true;
-    choose(paletteDrag.id);
+    pick(event.target);
   }
   if(tab==='icing')return;
   if(Math.hypot(event.clientX-paletteDrag.startX,event.clientY-paletteDrag.startY)<8) return;
   const label=ui['drag-label'];
   label.hidden=false;
-  label.textContent=event.target.textContent;
+  label.textContent=event.target.textContent||event.target.getAttribute('aria-label');
   label.style.transform='translate('+event.clientX+'px,'+event.clientY+'px)';
 });
 ui.parts.addEventListener('pointerup',event=>{
@@ -2294,7 +2350,7 @@ ui.parts.addEventListener('pointerup',event=>{
   if(!paletteDrag.dragging){
     const id=paletteDrag.id;
     paletteDrag=null;
-    if(distance<8){choose(id);refresh();}
+    if(distance<8){pick(event.target);refresh();}
     return;
   }
   paletteDrag=null;
@@ -2415,7 +2471,7 @@ function resize() {
 }
 function reset() {
   orbit.target.set(0,currentModel.target,0);
-  const distance=currentModel.distance*Math.max(1,.83/camera.aspect)*(phone?1.14:1);
+  const distance=currentModel.distance*Math.max(1,.83/camera.aspect)*(phone?1.14:1)*(choices.size?1.105:1);
   const angle=currentModel===models.get('marshmallow')?[-5.1,2.15,9.0]:currentModel===models.get('moon')?[-3.2,1.32,10]:currentModel===models.get('winter')?[-6.3,2.45,8.4]:[-5.85,3.35,8.35];
   camera.position.copy(orbit.target).add(new T.Vector3(...angle).multiplyScalar(distance));
   orbit.update();

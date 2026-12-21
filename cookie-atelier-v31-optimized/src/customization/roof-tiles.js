@@ -1,0 +1,19 @@
+import * as T from 'three';
+export const names=['רעפי עוגיות חמאה','רעפי שוקולד','רעפי ופל','רעפי מרשמלו','רעפי קריסטל','רעפי קרמל'];const cream=0xffe4bc,gold=0xeeb44b,cocoa=0x783c25,pink=0xe88fae;
+function mat(c){return new T.MeshStandardMaterial({color:c,roughness:.48});}function mesh(g,c,x,y,z){let m=new T.Mesh(g,mat(c));m.position.set(x,y,z);return m;}function box(w,h,d,c,x,y,z,r=.06){let s=new T.Shape();let a=w/2-r,b=h/2-r;s.moveTo(-a,-b-r);s.lineTo(a,-b-r);s.quadraticCurveTo(a+r,-b-r,a+r,-b);s.lineTo(a+r,b);s.quadraticCurveTo(a+r,b+r,a,b+r);s.lineTo(-a,b+r);s.quadraticCurveTo(-a-r,b+r,-a-r,b);s.lineTo(-a-r,-b);s.quadraticCurveTo(-a-r,-b-r,-a,-b-r);let g=new T.ExtrudeGeometry(s,{depth:Math.max(.01,d-.04),bevelEnabled:true,bevelSize:.02,bevelThickness:.02,bevelSegments:2,steps:1,curveSegments:6});g.translate(0,0,-d/2);return mesh(g,c,x,y,z)}function ball(c,x,y,z,sx,sy,sz){let m=mesh(new T.SphereGeometry(1,20,12),c,x,y,z);m.scale.set(sx,sy,sz);return m;}function tube(points,r,c){return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),40,r,8,false),c,0,0,0)}function heart(c,x,y,z){let s=new T.Shape();s.moveTo(0,-.25);s.bezierCurveTo(-.65,.15,-.32,.57,0,.25);s.bezierCurveTo(.32,.57,.65,.15,0,-.25);return mesh(new T.ExtrudeGeometry(s,{depth:.1,bevelEnabled:true,bevelSize:.035,bevelThickness:.035,bevelSegments:3,curveSegments:12}),c,x,y,z)}
+
+function rod(a,b,r,c){let v=new T.Vector3(...b).sub(new T.Vector3(...a));let m=mesh(new T.CylinderGeometry(r,r,v.length(),12),c,...a);m.position.addScaledVector(v,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return m;}
+function tile(w,h,d,c,x,y,z,r=.1){return box(w,h,d,c,x,y,z,r)}
+function disc(r,h,c,x,y,z){return mesh(new T.CylinderGeometry(r,r*.94,h,32,1),c,x,y,z)}
+export function build(i){let g=new T.Group();let roof=new T.Group();g.add(roof);roof.rotation.x=-.38;
+function flat(w,d,h,c,x,y,z,r=.1){return box(w,h,d,c,x,y,z,r>h/2?h/2:r)}
+function slab(w,d,h,c,x,y,z){let m=box(w,d,h,c,x,y,z,.10);m.rotation.x=-Math.PI/2;return m;}
+function scallop(x,y,z){let s=new T.Shape();s.moveTo(-.37,.40);s.lineTo(.37,.40);s.lineTo(.37,-.08);s.bezierCurveTo(.37,-.55,-.37,-.55,-.37,-.08);s.closePath();let m=mesh(new T.ExtrudeGeometry(s,{depth:.12,bevelEnabled:true,bevelSize:.045,bevelThickness:.04,bevelSegments:3,curveSegments:12}),0xc58a47,x,y,z);m.rotation.x=-Math.PI/2;roof.add(m);let t=m.clone();t.material=mat(0xe9b971);t.scale.set(.88,.88,.5);t.position.y+=.12;roof.add(t);for(let k=0;k<5;k++)roof.add(ball(0xc58b50,x+(k%3-1)*.16,y+.19,z+(Math.floor(k/3)-.5)*.19,.023,.012,.023));}
+for(let row=0;row<3;row++){for(let col=0;col<3;col++){let x=(col-1)*.78+(row%2)*.13,z=(row-1)*.69,y=(2-row)*.065;
+if(i===0)scallop(x,y,z);
+if(i===1){roof.add(slab(.75,.88,.17,0x633524,x,y,z),slab(.64,.75,.15,0x995a3e,x,y+.11,z),slab(.47,.56,.035,0xad6a49,x,y+.20,z));}
+if(i===2){roof.add(slab(.75,.88,.12,0xc38b49,x,y,z),slab(.73,.86,.07,0xffe3b6,x,y+.08,z),slab(.75,.88,.10,0xe2b16a,x,y+.16,z));for(let k=-2;k<=2;k++){roof.add(slab(.025,.76,.025,0xb77b3f,x+k*.13,y+.23,z));roof.add(slab(.64,.025,.025,0xb77b3f,x,y+.23,z+k*.15));}}
+if(i===3){let c=[0xf4d6d9,0xfff1dd,0xdcc4ed][(row+col)%3];roof.add(slab(.74,.88,.24,c,x,y,z),ball(c,x,y+.13,z,.35,.15,.40));}
+if(i===4){let c=[0x9bd9e8,0xb5a1e3,0xe2b7e9][(row+col)%3];let m=mesh(new T.CylinderGeometry(.43,.47,.16,6),c,x,y+.08,z);m.scale.z=1.1;m.material.roughness=.22;roof.add(m);let cap=mesh(new T.CylinderGeometry(.29,.43,.13,6),c,x,y+.22,z);cap.scale.z=1.1;cap.material.roughness=.18;roof.add(cap);}
+if(i===5){roof.add(slab(.76,.88,.12,0xb86c29,x,y,z));for(let k=-1;k<=1;k++){let pts=[];for(let j=0;j<=12;j++){let zz=-.43+j*.073;pts.push([x+k*.23,y+.12+.045*Math.cos(j*.45),z+zz]);}roof.add(tube(pts,.115,0xe3a044));}roof.add(ball(0xf4bd62,x,y+.22,z+.33,.31,.08,.09));}
+}}g.userData={tilePitch:[.78,.69],attachmentPoints:[[0,0,0]],category:'roof'};return g;}

@@ -1,0 +1,21 @@
+body #tray #parts.samples{
+  display:flex!important;flex-flow:row wrap!important;align-content:start;
+  justify-content:center;gap:5px;padding:5px 1px!important;
+}
+body #tray #parts.samples button{
+  display:grid;place-items:center;position:relative;flex:0 0 30%;
+  aspect-ratio:1;height:auto;min-height:0;max-height:105px;padding:4px;
+  border:2px solid #bd7c42;border-radius:18% 22% 17% 20%;
+  background:radial-gradient(#fffae7,#ffdfa9)!important;
+  box-shadow:inset 0 2px 4px #a55c2840,0 2px #8f482f;
+  filter:none;transition:transform .14s;cursor:pointer
+}
+body #tray #parts.samples button[aria-pressed=true]{
+  border-color:#a92f57;box-shadow:inset 0 0 0 2px #ffcf62,0 2px #852441,0 0 5px #f89735;
+  background:radial-gradient(#fffce4,#ffbe65)!important
+}
+body #tray #parts.samples button:after,body #tray #parts.samples button:before{display:none}
+#parts.samples canvas{pointer-events:none;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;filter:drop-shadow(0 -2px 1px #673b2455)}
+@media(hover:hover){#tray #parts.samples button:hover{transform:translateY(-2px)}}
+.phone #tray #parts.samples{flex-wrap:nowrap!important;justify-content:start}
+.phone #tray #parts.samples button{height:96%;flex-basis:32%}

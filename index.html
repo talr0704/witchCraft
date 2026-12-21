@@ -67,7 +67,7 @@ canvas{display:block;touch-action:none}
   <form class="book-close" method="dialog"><button autofocus aria-label="סגירה">×</button></form>
 </dialog>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script><script type="module">
-import {saveKey,workshopGuideKey} from './src/order-progress.js?v=guide';
+import {saveKey,workshopGuideKey} from './src/order-progress.js?v=styles';
 function resetForTesting(){
   if(location.hash!=='#reset')return;
   history.replaceState(history.state,'',location.pathname+location.search);
@@ -96,7 +96,7 @@ const screen = document.querySelector('#atelier-startup');
 try {
   const minWalkMs = 2500;
   await Promise.all([
-    import('./src/main.js?v=feedback2'),
+    import('./src/main.js?v=styles'),
     new Promise(resolve => setTimeout(resolve, minWalkMs)),
   ]);
   if(phone.matches){
